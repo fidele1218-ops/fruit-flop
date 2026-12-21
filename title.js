@@ -44,7 +44,7 @@
   riveReady.then(() => {
     if (!on || !riveBuf || !window.rive) return;
     rive.RuntimeLoader.setWasmUrl('lib/rive.wasm'); const bg = el.querySelector('.tlBg');
-    const r = new rive.Rive({ buffer: riveBuf.slice(0), artboard: 'CasinoBG', stateMachine: 'State Machine 1', autoplay: true, canvas: bg, layout: new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter }), onLoad: () => r.resizeDrawingSurfaceToCanvas() });
+    const r = { cleanup() {} }; makeBg(bg, 'CasinoBG', new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter })).then(x => { if (!x) return; if (!on) return x.cleanup(); r.cleanup = () => x.cleanup(); });
     all.push(r);
   });
   Promise.all(Object.entries(SEATS).map(([n, s]) => {

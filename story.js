@@ -919,8 +919,7 @@
     } else if (kind === 'museum') {
       title.textContent = 'The Gallery';
       const mb = document.createElement('canvas'); mb.className = 'bgCv mBg'; $('#place').prepend(mb);   // dark gallery wall (Rive N_MuseumWall), spotlight + sign
-      riveReady.then(() => { if (!window.rive || !riveBuf || !document.body.contains(mb)) return; const r = new rive.Rive({ buffer: riveBuf.slice(0), artboard: 'N_MuseumWall', stateMachine: 'State Machine 1', autoplay: true, canvas: mb,
-        layout: new rive.Layout({ fit: rive.Fit.FitWidth, alignment: rive.Alignment.TopCenter }), onLoad: () => r.resizeDrawingSurfaceToCanvas() }); openPlace.rv.push(r); });
+      riveReady.then(() => { if (!window.rive || !document.body.contains(mb)) return; makeBg(mb, 'N_MuseumWall', new rive.Layout({ fit: rive.Fit.FitWidth, alignment: rive.Alignment.TopCenter })).then(r => { if (!r) return; if (!document.body.contains(mb)) return r.cleanup(); openPlace.rv.push(r); }); });
       // the curator: the strawberry stands by the sign, greets you and reacts to each piece you open
       const cu = document.createElement('canvas'); cu.className = 'bgCv plHost'; $('#place').prepend(cu); let cuR = null; body.onscroll = () => { if (document.body.contains(cu)) cu.style.transform = `translateY(${-body.scrollTop}px)`; };   // she scrolls away with the sign
       makeRive(cu, 'F_Rosa', 'State Machine 1', true).then(r => { if (!r) return; if (!document.body.contains(cu)) return r.cleanup(); cuR = r; stand(r); openPlace.rv.push(r); setTimeout(() => fire(r, 'wave'), 400); });

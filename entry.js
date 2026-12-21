@@ -71,7 +71,7 @@
       return makeRive(c, ab, 'State Machine 1', true).then(r => { if (!r) return; all.push(r); if (over) return r.cleanup(); stand(r); if (trig) [].concat(trig).forEach((t, i) => setTimeout(() => over || fire(r, t), at + i * 850)); if (ab === 'F_Dealer') setTimeout(() => over || fire(r, 'talk2'), at + 250); }); };   // a second mood is a second beat (seen on the longer first visit)
     document.getElementById('stage').appendChild(el); el.onclick = end; tm = setTimeout(end, 4500);   // safety net
     const bg = el.querySelector('.eBg');
-    Promise.all([makeRive(bg, own ? 'N_BG_' + own : 'TableBG', 'State Machine 1').then(r => r && (all.push(r), over && r.cleanup())), add('F_Dealer', 'eD ' + s.d, '', s.m || ['sig', 'raise'], 800, el.querySelector('.eP')),
+    Promise.all([makeBg(bg, own ? 'N_BG_' + own : 'TableBG').then(r => r && (all.push(r), over && r.cleanup())), add('F_Dealer', 'eD ' + s.d, '', s.m || ['sig', 'raise'], 800, el.querySelector('.eP')),
       ...s.g.map(([n, side, y, w, t], i) => add(n, 'eG ' + side, `${side === L ? 'left' : 'right'}:-22px;top:${y}px;width:${w}px;height:${w}px;--a:${.45 + i * .1}s`, ['walk'].concat(t || 'think'), 150))   // they walk in (the slide ends at about 1 s), then play
     ]).then(() => { if (over) return; el.classList.remove('wait'); clearTimeout(tm); tm = setTimeout(end, ms); setTimeout(() => over || sfx('tap'), 800); });   // everything starts together once the characters are in
   }));

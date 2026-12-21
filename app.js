@@ -222,6 +222,24 @@ const loadJS = src => new Promise(r => { const sc = document.createElement('scri
 const castB64 = () => loadJS('cast.js').then(() => { const s = atob(window.CAST_RIV || ''); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); window.CAST_RIV = null; return u.length ? u.buffer : null; });
 const castRiv = fetch('cast.riv').then(x => x.ok && !/text|html/.test(x.headers.get('content-type') || '') ? x.arrayBuffer() : null).then(b => b && new Uint8Array(b, 0, 4).join() === '82,73,86,69' ? b : castB64()).catch(castB64);
 const riveReady = Promise.all([loadJS('lib/rive.js'), castRiv]).then(([, b]) => { riveBuf = b; });
+// backgrounds v2 (bg2.riv / bg2.js, design/rive/bg2): loaded the first time a room needs one. Settings "New backgrounds" off = the old cast.riv rooms
+const b64buf = name => loadJS(name + '.js').then(() => { const k = name.toUpperCase() + '_RIV', s = atob(window[k] || ''); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); window[k] = null; return u.length ? u.buffer : null; });
+let bg2P = null;
+const bg2Buf = () => bg2P || (bg2P = fetch('bg2.riv').then(x => x.ok && !/text|html/.test(x.headers.get('content-type') || '') ? x.arrayBuffer() : null).then(b => b && new Uint8Array(b, 0, 4).join() === '82,73,86,69' ? b : b64buf('bg2')).catch(() => b64buf('bg2')));
+const V2 = { CasinoBG: 'V2_CasinoBG', TourneyBG: 'V2_TourneyBG', AcademyBG: 'V2_AcademyBG', N_MuseumWall: 'V2_GalleryBG' };
+const v2Name = ab => !opt('bg2') ? null : /^N_BG_/.test(ab) ? ab.replace('N_BG_', 'V2_BG_') : V2[ab] || null;
+// a room background: the v2 artboard when there is one, else the old cast.riv artboard
+function makeBg(canvas, ab, layout) {
+  const v = v2Name(ab);
+  return riveReady.then(() => v ? bg2Buf() : null).then(buf => new Promise(res => {
+    const src = buf || riveBuf; if (!src || !window.rive) return res(null);
+    rive.RuntimeLoader.setWasmUrl('lib/rive.wasm');
+    const o = { buffer: src.slice(0), artboard: buf ? v : ab, autoplay: true, canvas, onLoad: () => { r.resizeDrawingSurfaceToCanvas(); res(r); }, onLoadError: () => res(null) };
+    if (layout) o.layout = layout;
+    o.stateMachines = 'State Machine 1';   // bg2.riv: each V2_ artboard loops its ambient animation from State Machine 1
+    const r = new rive.Rive(o);
+  }));
+}
 // names on screen; the old names stay as internal ids (Rive artboards, voices, saved rivalry, bar.json)
 const NICK = { Jun: 'Avo', Theo: 'Piney', Mika: 'Grapey', Dex: 'Blu', Rosa: 'Berry' }, nick = t => String(t).replace(/\b(Jun|Theo|Mika|Dex|Rosa)\b/g, n => NICK[n]);
 const FRUIT = /^(Jun|Theo|Mika|Dex|Rosa)$/;   // the regulars are fruits: Rive F_<name> (Fruit VM think|raise|fold|correct|wrong|reset)
@@ -247,12 +265,8 @@ function bgSync() {
       let cv = sc.querySelector('.bgCv');
       if (!cv) { cv = document.createElement('canvas'); cv.className = 'bgCv'; sc.prepend(cv); }
       b = BG[id] = { ab, r: null };
-      riveReady.then(() => {
-        if (!riveBuf || !window.rive || BG[id] !== b) return;
-        const r = new rive.Rive({ buffer: riveBuf.slice(0), artboard: ab, stateMachine: 'State Machine 1', autoplay: true, canvas: cv,
-          layout: new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.BottomCenter }),
-          onLoad: () => { r.resizeDrawingSurfaceToCanvas(); b.r = r; if ($('#' + id).classList.contains('hidden')) r.pause(); } });
-      });
+      riveReady.then(() => window.rive && BG[id] === b && makeBg(cv, ab, new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.BottomCenter })).then(r => {
+        if (!r) return; if (BG[id] !== b) return r.cleanup(); b.r = r; if ($('#' + id).classList.contains('hidden')) r.pause(); }));
     } else if (b && b.r) on ? b.r.play() : b.r.pause();
   });
 }
@@ -351,8 +365,9 @@ $('#closeSet').onclick = () => { sfx('tap'); $('#settings').classList.add('hidde
 function paintToggles() { $$('.tog').forEach(t => t.classList.toggle('on', togOn(t.dataset.k))); }
 $$('.tog').forEach(t => t.onclick = () => {
   const k = t.dataset.k, v = !togOn(k); store.set({ [k]: v }); sfx('tap');
-  paintToggles(); REACT.setRv && REACT.setRv.then(r => fire(r, { music: ['sink', 'cheer'], sfx: ['shrug', 'nod'], vibe: ['nod', 'nervous'] }[k][+v]));   // and has an opinion on every switch
+  paintToggles(); REACT.setRv && REACT.setRv.then(r => fire(r, ({ music: ['sink', 'cheer'], sfx: ['shrug', 'nod'], vibe: ['nod', 'nervous'] }[k] || ['shrug', 'wow'])[+v]));   // and has an opinion on every switch
   if (k === 'music') bgm(); if (k === 'vibe' && v) buzz(20);
+  if (k === 'bg2') { Object.keys(BG).forEach(id => { BG[id].r && BG[id].r.cleanup(); delete BG[id]; }); roomAb = null; }   // rooms rebuild with the other set next time they show
 });
 // hidden developer mode (everything open): tap the word "Sound" in Settings 10 times in a row; same again turns it off
 { let n = 0, t = 0;
@@ -410,7 +425,7 @@ function setRoom() {
   const ab = G.T && ROOM[G.T.id] ? 'N_BG_' + ROOM[G.T.id] : 'TableBG';
   if (ab === roomAb) return; roomAb = ab;
   if (roomR) { roomR.cleanup(); roomR = null; }
-  makeRive(bg, ab, 'State Machine 1').then(r => { if (roomAb === ab) roomR = r; else if (r) r.cleanup(); });
+  makeBg(bg, ab).then(r => { if (roomAb === ab) roomR = r; else if (r) r.cleanup(); });
 }
 // characters are built once and kept between hands; seatChars() moves them to seats
 const CAST = ['Jun', 'Theo', 'Mika', 'Dex', 'Rosa'], CHARS = {};
