@@ -985,7 +985,8 @@
     cv.onpointerup = e => {
       const d = SV.drag; SV.drag = null; if (!d) return;
       const dx = sx(e) - d.x, y = e.clientY * H / cv.getBoundingClientRect().height;
-      if (d.moved < 8) { if (y > 190 && y < 700) enterPlace(SV.idx); return; }
+      if (d.moved < 8) { if (y > 190 && y < 700) { const x = sx(e); if (PLACES[SV.idx].ri === 'casino' && y > 490 && y < 660 && (x < 160 || x > 230)) store.set({ gym: x < 160 ? 'cash' : 'tourney' });   /* the casino has two doors: each opens its own list */
+        enterPlace(SV.idx); } return; }
       const from = SV.idx; SV.idx = Math.max(0, Math.min(PLACES.length - 1, Math.abs(dx) > 40 ? from + (dx < 0 ? 1 : -1) : Math.round(SV.cam / W)));
       if (SV.idx !== from) sfx('flip'); paintDots();
     };

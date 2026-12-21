@@ -5,7 +5,7 @@
   const css = document.createElement('style');
   css.textContent = `#village{position:absolute;inset:0;overflow:hidden;pointer-events:none;--win:#BFD9E8;--glow:0}#village.dark{--win:#FFDC8C;--glow:1}#village .tr{position:absolute;left:0;top:0;height:844px;will-change:transform}
 #village .pl{position:absolute;top:0;width:390px;height:844px}#village svg{position:absolute;inset:0;width:390px;height:844px;overflow:visible}#village .wl{transition:filter .6s}#village.dark .wl{filter:brightness(.8) saturate(.92)}#village .lt{fill:var(--win);transition:fill .6s}#village .cone{opacity:var(--glow)}
-#village text{font-family:'Space Grotesk',system-ui;font-weight:800;text-anchor:middle}#village .nC{fill:#CFF8FF;filter:drop-shadow(0 0 6px #7CF0FF) drop-shadow(0 0 12px #7CF0FF)}#village .nR{fill:#FFE08A;filter:drop-shadow(0 0 7px #FF5A36) drop-shadow(0 0 14px #FF5A36)}
+#village text{font-family:'Space Grotesk',system-ui;font-weight:800;text-anchor:middle}#village .nC{fill:#CFF8FF;filter:drop-shadow(0 0 6px #7CF0FF) drop-shadow(0 0 12px #7CF0FF)}#village .nG{fill:#D8FFE2;filter:drop-shadow(0 0 5px #3DDC84) drop-shadow(0 0 10px #3DDC84)}#village .nY{fill:#FFF3C4;filter:drop-shadow(0 0 5px #FFB020) drop-shadow(0 0 10px #FFB020)}#village .nR{fill:#FFE08A;filter:drop-shadow(0 0 7px #FF5A36) drop-shadow(0 0 14px #FF5A36)}
 #village .wn{position:absolute;box-sizing:border-box;overflow:hidden;border:4px solid ${K};background:var(--win);transition:background .6s}#village .wn canvas{position:absolute}#village .blb{animation:vB 1.2s steps(1) infinite}#village .blb.o{animation-delay:-.6s}@keyframes vB{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#village .blb{animation:none}}`;
   document.head.appendChild(css);
@@ -21,6 +21,11 @@
   const lamp = `<path class="cone" d="M374,462 L332,640 H420 Z" fill="#FFE08A" fill-opacity=".2"/>` + p('M376,640 V456', 'none', 5) + `<path class="lt" d="M362,448 H390 L385,464 H367 Z" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>`;
   const door = (x, w, y, f, arch = 1) => p(arch ? `M${x},640 V${y + w / 2} A${w / 2},${w / 2} 0 0 1 ${x + w},${y + w / 2} V640 Z` : `M${x},640 V${y} H${x + w} V640 Z`, f);
 
+  // a casino doorway: brass arch, double door in the room's colour, lit fanlight, brass handles
+  const gate = (x, f, d) => p(`M${x - 50},640 V584 A50,50 0 0 1 ${x + 50},584 V640 Z`, '#E0A93A') + p(`M${x - 41},640 V584 A41,41 0 0 1 ${x + 41},584 V640 Z`, f, 3) +
+    `<path class="lt" d="M${x - 32},584 A32,32 0 0 1 ${x + 32},584 Z" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>` + p(`M${x},552 V584 M${x - 22},561 L${x},584 L${x + 22},561`, 'none', 2.5) +
+    p(`M${x - 41},584 H${x + 41} M${x},584 V640`, 'none', 3) + r(x - 33, 592, 26, 40, d, 5, 2.5) + r(x + 7, 592, 26, 40, d, 5, 2.5) + c(x - 5, 614, 3.2, '#FFE08A', 2) + c(x + 5, 614, 3.2, '#FFE08A', 2);
+
   const ART = {
     // Academy: half a watermelon for a roof
     academy: r(52, 318, 286, 322, '#F6E9C8') + p('M24,322 A171,171 0 0 1 366,322 Z', '#3F8F4B') + p('M42,322 A153,153 0 0 1 348,322 Z', '#DDF2C4', 0) + p('M52,322 A143,143 0 0 1 338,322 Z', '#F4525A', 3) +
@@ -29,7 +34,11 @@
     // Casino (key 'gym' in story.js): a pineapple, leaves and all
     gym: '<g transform="translate(0 16)">' + ['M195,236 Q150,190 108,176 Q120,214 150,240 Z', 'M195,236 Q240,190 282,176 Q270,214 240,240 Z', 'M195,236 Q160,180 146,138 Q184,168 200,236 Z', 'M195,236 Q230,180 244,138 Q206,168 190,236 Z', 'M172,238 Q176,176 195,126 Q214,176 218,238 Z'].map(d => p(d, '#5BAE5B')).join('') + '</g>' +
       r(44, 234, 302, 406, '#FBC02D', 34) + `<rect x="44" y="234" width="302" height="406" rx="34" fill="url(#vPine)"/>` + sg(r(70, 256, 250, 80, K, 14) + [...Array(12)].map((_, i) => `<g class="blb ${i % 2 ? 'o' : ''}"><circle cx="${85 + i * 20}" cy="266" r="3.4" fill="#FFE08A"/><circle cx="${85 + i * 20}" cy="326" r="3.4" fill="#FFE08A"/></g>`).join('') +
-      t('CASINO', 195, 314, 50, '', 'nR') + r(56, 494, 84, 28, '#FFFDF8', 8, 3) + t('CASH', 98, 514, 16) + r(250, 494, 84, 28, '#FFFDF8', 8, 3) + t('TOURNEY', 292, 514, 15)) + p('M138,640 V528 H252 V640 Z', '#B5653A') + p('M195,528 V640', 'none', 3) + c(185, 588, 3.5, '#FFE08A', 2) + c(205, 588, 3.5, '#FFE08A', 2) + `<path d="M128,641 H262 L292,700 H98 Z" fill="#E5304C"/>`,
+      t('CASINO', 195, 314, 50, '', 'nR') +
+      r(52, 498, 106, 30, K, 10, 3) + `<circle cx="70" cy="513" r="7" fill="#3DDC84" stroke="#FFFDF8" stroke-width="2" stroke-dasharray="3 2.5"/>` + t('CASH', 112, 520, 19, '', 'nG') +
+      r(232, 498, 106, 30, K, 10, 3) + `<path d="M243,505 h12 v5 a6,6 0 0 1 -12,0 Z M247,516 h4 v4 h-4 Z M244,520 h10" fill="#FFD04A" stroke="#FFD04A" stroke-width="1.5" stroke-linejoin="round"/>` + t('TOURNEY', 296, 519, 15.5, '', 'nY')) + gate(105, '#2F8F5B', '#1F6B42') + gate(285, '#C8323A', '#96212B') +
+      c(195, 522, 17, '#E0A93A') + c(195, 522, 11.5, '#FFFDF8', 2.5) + t('♠', 195, 529, 18) +   // a brass medallion between the two doors
+      `<path d="M50,641 H340 L318,700 H72 Z" fill="#E5304C"/><path d="M62,641 L82,700 M328,641 L308,700" fill="none" stroke="#FFD04A" stroke-width="3"/>`,
     // The Bar: a bunch of grapes
     bar: r(50, 300, 290, 340, '#8A5BC7') + [[72, 296], [121, 296], [170, 296], [219, 296], [268, 296], [317, 296], [97, 256], [146, 256], [195, 256], [244, 256], [293, 256], [122, 216], [171, 216], [220, 216], [269, 216]].reverse().map(([x, y]) => c(x, y, 28, '#A678DE') + `<path d="M${x - 14},${y - 8} q4,-9 13,-10" fill="none" stroke="#D9C2F5" stroke-width="4" stroke-linecap="round"/>`).join('') +
       p('M195,190 V160', 'none', 9) + p('M195,172 Q236,132 276,158 Q244,196 195,172 Z', '#5BAE5B') + sg(r(78, 276, 234, 64, '#2B1A3A', 14) + t('THE BAR', 195, 323, 42, '', 'nC')) + door(158, 74, 532, '#4A2A72') + c(220, 598, 3.5, '#FFE08A', 2) +
