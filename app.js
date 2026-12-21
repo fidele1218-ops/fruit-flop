@@ -31,7 +31,9 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 'c20', name: 'Cash 20', sub: '20bb · open, call, 3-bet, all-in', mark: '20', felt: '#EBDDA8', data: 'cash', filter: s => s.st === 20 },
   { id: 'alley', name: 'Back Alley', sub: '20-100bb · every spot', mark: '🌙', felt: '#3A3440', data: 'cash' },
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'f' + st, row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, st: [st] })),
-  ...['Turn', 'River'].map(r => ({ id: r.toLowerCase(), row: r, name: r + ' tables', sub: '20-100bb · ' + r.toLowerCase(), mark: '♠', felt: '#BFD7FF', soon: true })),
+  ...[100, 60, 40, 20].map((st, i) => ({ id: 'u' + st, row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'flop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
+  { id: 'r100', row: 'River', name: 'River 100', sub: '100bb · heads-up, check, bet, call, raise', mark: 100, felt: '#BFD7FF', flop: 1, river: 1, dir: 'river', src: 'flop', st: [100] },
+  { id: 'river', name: 'River 20-60', sub: '20-60bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
   { id: 't100', kind: 'tourney', row: 'Preflop', name: 'Tourney 100', sub: '100bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '100', felt: '#FFF0B8', data: 't100', dead: 1 },
   { id: 'tourney', kind: 'tourney', name: 'Tourney 40', sub: '40bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '40', felt: '#FFE08A', data: 'tourney', dead: 1, filter: s => s.st === 40 },
   { id: 'tmid', kind: 'tourney', name: 'Tourney 25', sub: '20-25bb · open, limp, call, 3-bet, all-in', mark: '25', felt: '#FFD3A0', data: 'tourney', dead: 1, filter: s => s.st === 20 || s.st === 25 },
@@ -40,7 +42,9 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 'tmain', kind: 'tourney', name: 'Main Event', sub: '4-40bb · every spot', mark: '🏆', felt: '#2E2A3A', data: 'tourney', dead: 1 },
   { id: 'bubble', kind: 'tourney', row: 'ICM', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
   { id: 'ftable', kind: 'tourney', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
-  ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] }))
+  ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] })),
+  ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
+  { id: 'triver', kind: 'tourney', row: 'River', name: 'River tables', sub: '15-40bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
 ];
 // seats clockwise from hero; x/head = scene coords of the head centre, S = canvas size, bx/by = bet spot on the felt
 const GEO = [
@@ -711,14 +715,14 @@ async function newFlopHand() {
   const { sp, b, hand, s } = q, vil = s.hero === sp.oop ? sp.ip : sp.oop, hero = s.hero;
   // preflop money: each player in the pot put in x; folded blinds are dead money (srp: open = x; 3bp: open 2.5, 3-bet to x)
   // tourney flops (data/tflop) carry a 1bb BB ante in the pot; their open is 2.3bb at 40bb, 2bb at 25bb, 3bb from the SB (data/tourney.json)
-  const ante = G.T.dir === 'tflop' ? 1 : 0, open = !ante ? 2.5 : sp.opener === 'SB' ? 3 : +sp.spot.slice(1, 3) >= 40 ? 2.3 : 2;
-  const dead = (hero !== 'SB' && vil !== 'SB' ? 0.5 : 0) + (hero !== 'BB' && vil !== 'BB' ? 1 : 0) + ante, x = +((sp.pot - dead) / 2).toFixed(1), depth = parseFloat(sp.spot.replace(/^t/, ''));
-  G.q = { sp: { hero, st: q.st || depth }, h: q.h, fl: q, vil, depth, ante };
+  const ante = (G.T.src || G.T.dir) === 'tflop' ? 1 : 0, open = !ante ? 2.5 : sp.opener === 'SB' ? 3 : +sp.spot.slice(1, 3) >= 40 ? 2.3 : 2, P0 = q.late ? q.flopPot : sp.pot;   // turn/river: the preflop money is the flop pot
+  const dead = (hero !== 'SB' && vil !== 'SB' ? 0.5 : 0) + (hero !== 'BB' && vil !== 'BB' ? 1 : 0) + ante, x = +((P0 - dead) / 2).toFixed(1), depth = parseFloat(sp.spot.replace(/^t/, ''));
+  G.q = { sp: { hero, st: q.st || depth }, h: q.h, fl: q, vil, depth, ante, base: q.late ? q.flopPot : null, stk: q.late ? q.flopStack : null };
   Object.assign(st, { pick: -1, cut: -1, step: 0, peek: false, prem: 0, nosy: 0, inv: {}, acts: {}, last: null, thinking: null, pre: { SB: 0.5, BB: 1 } }); st.deal++;
   $('#result').classList.add('hidden'); $('#range').classList.add('hidden'); $('#runEnd').classList.add('hidden'); $('#hand').classList.remove('prem');
   $('#runTxt').textContent = Math.min(st.runN + 1, RUN) + '/' + RUN;
   $('#stackTag').innerHTML = `<b>${depth}</b>BB`;
-  $('#spotTag').textContent = hero + ' vs ' + vil + ' · ' + (sp.kind === '3bp' ? '3-bet pot' : 'Raised pot');
+  $('#spotTag').textContent = hero + ' vs ' + vil + ' · ' + (sp.kind === '3bp' ? '3-bet pot' : 'Raised pot') + (q.late ? ' · ' + q.late : '');
   GEO.forEach(g => { g.out = false; if (g.hero) return; fire(g.rive, 'reset'); if (g.canvas) g.canvas.style.opacity = 1; });
   cam(null);
   const cc = $('#cards'); cc.className = 'shut'; void cc.offsetWidth; cc.classList.add('deal');
@@ -747,12 +751,25 @@ async function newFlopHand() {
   // 2) chips into the pot, the flop comes
   later(t, () => { cam(null); st.pre = null; st.last = null; POS.forEach(p => { st.acts[p] = p === hero || p === vil ? null : { kind: 'fold' }; }); drawFlopTable(); prompt('Flop'); sfx('call'); });
   t += 300;
-  later(t, () => { bd.innerHTML = b.match(/../g).map(bcard).join(''); [...bd.children].forEach((e, i) => { e.style.animationDelay = (i * 0.18) + 's'; }); [0, 0.18, 0.36].forEach(d => later(d * 1000, () => sfx('flip'))); later(650, () => BC_TALK.board(b)); });
+  const fb = q.flop || b;
+  later(t, () => { bd.innerHTML = fb.match(/../g).map(bcard).join(''); [...bd.children].forEach((e, i) => { e.style.animationDelay = (i * 0.18) + 's'; }); [0, 0.18, 0.36].forEach(d => later(d * 1000, () => sfx('flip'))); later(650, () => BC_TALK.board(fb)); });
   t += 750;
   // 3) flop action before the hero
   const g = GEO[seatOf(vil)];
   const act = (pos, say, kind, amt) => { st.acts[pos] = { kind, say, amt }; st.last = pos; if (amt) st.inv[pos] = amt; drawFlopTable(); };
-  if (q.nk === 'Check') {
+  const say1 = (pos, a, amt) => { const k = flopKind(a), gg = GEO[seatOf(pos)];
+    if (pos === hero) { sfx(k === 'raise' ? 'raise' : 'call'); prompt('You ' + a.toLowerCase() + (/^Call/.test(a) ? ' ' + amt : '') + '.'); }
+    else { st.thinking = null; sfx(k === 'raise' ? 'raise' : 'call'); if (k === 'raise') fire(gg.rive, 'raise'); BC_TALK.act(gg, k, a.split(' ')[0]); }
+    act(pos, /^Call/.test(a) ? 'Call ' + amt : a, k, amt); };
+  if (q.late) {                                     // turn/river tables: each earlier street plays out, its chips go in, then the next card
+    const run = seq => seq.forEach(([pos, a, amt]) => { if (pos !== hero) { later(t, () => { fire(g.rive, 'think'); BC_TALK.watch(g); cam(g); st.thinking = vil; drawFlopTable(); }); t += 300; } later(t, () => say1(pos, a, amt)); t += 420; });
+    run(q.s.flopSeq);
+    q.s.later.forEach((L, i) => {
+      later(t, () => { cam(null); st.inv = {}; st.last = null; G.q.base = L.pot; G.q.stk = L.stack; POS.forEach(p => { if (p === hero || p === vil) st.acts[p] = null; }); drawFlopTable(); prompt(i ? 'River' : 'Turn'); sfx('call'); });
+      t += 350; later(t, () => { bd.insertAdjacentHTML('beforeend', bcard(L.card)); sfx('flip'); }); t += 600;
+      run(L.seq);
+    });
+  } else if (q.nk === 'Check') {
     later(t, () => { fire(g.rive, 'think'); BC_TALK.watch(g); cam(g); prompt(nick(g.name) + ' is thinking…'); st.thinking = vil; drawFlopTable(); }); t += 400;
     later(t, () => { st.thinking = null; sfx('call'); act(vil, 'Check', 'call'); BC_TALK.act(g, 'call', 'Check'); }); t += 350;
   } else if (s.bet) {
@@ -764,7 +781,7 @@ async function newFlopHand() {
 }
 function drawFlopTable() {
   const st = G.st, { fl, vil, depth } = G.q, hero = G.q.sp.hero, sp = fl.sp, pre = st.pre;
-  const money = pre || st.inv, pot = (pre ? G.q.ante : sp.pot) + Object.values(money).reduce((a, x) => a + x, 0);
+  const money = pre || st.inv, pot = (pre ? G.q.ante : G.q.base ?? sp.pot) + Object.values(money).reduce((a, x) => a + x, 0);
   $('#potTxt').textContent = +pot.toFixed(1) + 'bb';
   $('#potChips').innerHTML = pre ? '' : `<div style="position:relative;width:22px;margin:0 auto">${chipStack(sp.kind === '3bp' ? 6 : 4, 1)}</div>`;
   let bets = '', tags = '';
@@ -772,7 +789,7 @@ function drawFlopTable() {
     const pos = POS[(POS.indexOf(hero) + k) % 6], a = st.acts[pos], folded = a && a.kind === 'fold', live = pre ? !folded : pos === hero || pos === vil;
     if (money[pos]) bets += `<div class="bet${st.last === pos ? ' in' : ''}" style="left:${g.bx}px;top:${g.by - 14}px"><div class="stk">${chipStack(money[pos] >= 10 ? 3 : 2)}</div><span class="amt">${money[pos]}</span></div>`;
     if (pos === 'BTN') bets += dbtn(g);
-    const left = +((pre ? depth : sp.stack) - (money[pos] || 0)).toFixed(1);
+    const left = +((pre ? depth : G.q.stk ?? sp.stack) - (money[pos] || 0)).toFixed(1);
     if (g.hero) { tags += `<div class="ntag me" style="left:195px;top:492px">You${posTag(pos)}<b class="stk">${left}bb</b></div>`; return; }
     const ty = g.head - 46 * g.S / 400 - 40;
     tags += `<div class="ntag${live ? '' : ' fold'}" style="left:${g.x}px;top:${ty}px">${nick(g.name)}${posTag(pos)}${live ? `<b class="stk">${left}bb</b>` : ''}</div>`;

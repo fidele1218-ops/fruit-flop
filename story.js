@@ -233,9 +233,11 @@
   const eqAB = (a, b) => (EQ.q.charCodeAt(a * 169 + b) - 48) / 200, nAB = (a, b) => EQ.n.charCodeAt(a * 169 + b) - 48;
   const combos = h => h.length === 2 ? 6 : h[2] === 's' ? 4 : 12, pc = x => Math.round(x * 100) + '%';
   // the range of the single raiser in sp.line, from their own spot: reach x frequency of the action they took
+  // (one opponent left in the hand; their last raise counts)
   function villainRange(sp, src) {
-    const ag = sp.line.filter(x => !/:Fold$/.test(x)); if (ag.length !== 1) return null;
-    const k = sp.line.indexOf(ag[0]), [v, act] = ag[0].split(':'), vs = findSpot(v, sp.line.slice(0, k), sp.st, src);
+    const wh = x => x.split(':')[0], opp = new Set(sp.line.filter(x => !/:Fold$/.test(x) && wh(x) !== sp.hero).map(wh)); if (opp.size !== 1) return null;
+    const ag = sp.line.filter(x => wh(x) !== sp.hero && !/:(Fold|Call|Check|Limp [\d.]+)$/.test(x)).pop(); if (!ag) return null;
+    const k = sp.line.lastIndexOf(ag), [v, act] = ag.split(':'), vs = findSpot(v, sp.line.slice(0, k), sp.st, src);
     const a = vs ? vs.acts.indexOf(act) : -1; if (a < 0) return null;
     const r = new Array(169).fill(0), n = vs.acts.length;
     for (let j = 0; j < vs.w.length; j += 2) { const i = vs.w[j]; r[i] = vs.w[j + 1] / (combos(HANDS[i]) * 100) * (vs.f.charCodeAt(i * n + a) - 48) / 100; }
@@ -324,86 +326,61 @@
   const opener = s => who(s.line.find(x => /:Raise/.test(x))), last = s => who(ag(s).pop());
   const shoved = s => s.line.some(x => /All-in/.test(x)), limped = s => s.line.some(x => /Limp/.test(x));
   const BL = ['SB', 'BB'], ALL_ST = [20, 40, 60, 100];
-  const seatOpen = (p, price, name, sub, say) => ({ id: 'o_' + p, name, sub, steps: () => [{ say }, R(p, FT(p), 100, 0, p + ' opens')], pick: { type: 'RFI', hero: p, n: 8 } });
   const CHAPTERS = [
     // Basics: cash 100bb
     { id: 'table', name: 'Table & seats', sub: 'Positions, blinds, moves', steps: () => [...B.slice(0, 19), B[35]] },
-    { id: 'open', name: 'Opening', sub: 'Which hands to open from each seat', pick: { type: 'RFI', n: 8 },
-      steps: () => [B[10], { say: 'Same hand, different seat, different answer. The later you sit, the more hands you open.', ring: { dealer: 1, zones: 1 } }, B[19]] },
-    seatOpen('UTG', 3, 'UTG', 'Five players behind you', 'Five players still act after you. Only strong hands.'),
-    seatOpen('HJ', 3, 'Hijack', 'Four behind, a bit wider', 'One fewer player behind. Add a few suited hands and pairs.'),
-    seatOpen('CO', 4, 'Cutoff', 'Start stealing', 'Only three behind. Suited aces, broadways and connectors open.'),
-    seatOpen('BTN', 4, 'Button steal', 'The best seat at the table', 'Only the blinds left, and you act last after the flop. Open wide.'),
-    seatOpen('SB', 5, 'Small blind first in', 'Raise or fold, only BB left', 'Only the BB left, but you act first after the flop. Raise or fold.'),
-    { id: 'vsopen', name: 'Facing an open', sub: 'Defend the BB, 3-bet or fold the SB', pick: { type: 'vs_open', n: 8 },
-      steps: () => [B[13], { say: 'In the BB you already paid 1, so you defend a lot. In the SB you play out of position: 3-bet or fold.', ring: { dealer: 1, hl: ['SB', 'BB'], blinds: 1 } }, B[20], B[21], B[24]] },
-    { id: 'bb_btn', name: 'BB vs Button', sub: 'Defend wide, you close the action', pick: { type: 'vs_open', hero: 'BB', f: s => opener(s) === 'BTN', n: 8 },
-      steps: () => [{ say: 'You already paid 1 and nobody acts after you. Against a wide Button: defend a lot.' }, R('BB', OP('BTN', 'BB'), 100, 0, 'BB vs BTN plays')] },
-    { id: 'bb_co', name: 'BB vs Cutoff', sub: 'A bit tighter than vs BTN', pick: { type: 'vs_open', hero: 'BB', f: s => opener(s) === 'CO', n: 8 },
-      steps: () => [{ say: 'The Cutoff opens fewer hands than the Button. Defend a little less.' }, R('BB', OP('CO', 'BB'), 100, 0, 'BB vs CO plays')] },
-    { id: 'bb_early', name: 'BB vs early opens', sub: 'UTG and HJ are strong', pick: { type: 'vs_open', hero: 'BB', f: s => ['UTG', 'HJ'].includes(opener(s)), n: 8 },
-      steps: () => [{ say: 'UTG opened. Their range is strong. Junk folds, even with a good price.' }, R('BB', OP('UTG', 'BB'), 100, 0, 'BB vs UTG plays')] },
-    { id: 'bvb', name: 'Blind vs blind', sub: 'SB opens, BB defends', pick: { hero: 'BB', f: s => opener(s) === 'SB' && s.type === 'vs_open', n: 8 },
-      steps: () => [{ say: 'Everyone folds, the SB raises. SB opens very wide, so the BB defends very wide.' }, R('BB', OP('SB', 'BB'), 100, 0, 'BB vs SB plays')] },
-    { id: 'sb_def', name: 'SB: 3-bet or fold', sub: 'No calling from the small blind', pick: { type: 'vs_open', hero: 'SB', n: 8 },
-      steps: () => [{ say: 'Small blind facing a raise: 3-bet or fold. A call is out of position with the BB still behind.' }, R('SB', OP('BTN', 'SB'), 100, 0, 'SB vs BTN 3-bets')] },
-    { id: 'ip3', name: '3-bet in position', sub: 'HJ, CO, BTN facing an open', pick: { type: 'vs_open', f: s => !BL.includes(s.hero), n: 8 },
-      steps: () => [{ say: 'Calling here invites a squeeze from the blinds. 3-bet or fold.' }, { say: 'Bluff with hands just below your calls, like A5s. Not AJo: it hates a 4-bet.' }, R('BTN', OP('CO', 'BTN'), 100, 0, 'BTN vs CO plays')] },
-    { id: 'vs3', name: 'Facing a 3-bet', sub: 'When to fold, call or 4-bet', pick: { type: 'vs_3bet', n: 8 },
-      steps: () => [B[11], B[12], { say: 'They re-raised you. Hands that were fine to open are often a fold now. Keep the best, call some suited hands in position.' }, B[22], B[23]] },
-    { id: 'grid', name: 'Reading ranges', sub: 'Colors, mixes and percentages', pick: { type: 'RFI', n: 6, mixed: 1 },
-      steps: () => [B[35], { say: 'Each square is one hand. Pairs on the diagonal, suited above it, offsuit below.' }, { say: 'Half-red squares are mixes: the solver plays them sometimes. Both answers are close in EV, so both count.' }] },
-    { id: 'trash', name: 'Pretty trash', sub: 'Offsuit faces from early seats', pick: { type: 'RFI', hero: ['UTG', 'HJ', 'CO'], h: /^(K[2-9TJ]|Q[2-9TJ]|J[2-9T]|A[2-9T])o$/, n: 8 },
-      steps: () => [{ say: 'KTo looks pretty. From an early seat it is dominated by the hands that continue.' }, { say: 'Offsuit broadways and weak aces: open them late, fold them early.' }] },
-    { id: 'suited', name: "Suited isn't free", sub: 'Weak suited hands', pick: { type: ['RFI', 'vs_open'], h: /^([KQJ][2-7]|T[2-6]|9[2-5]|[2-8][2-7])s$/, n: 8 },
-      steps: () => [{ say: 'Same suit adds only about 3% equity. K3s from UTG is still a fold.' }, { say: 'Suited AND connected or high: those are the ones that play.' }] },
-    { id: 'stack', name: 'Stack depth', sub: 'Why the same hand changes at 10bb', pick: { src: 'tourney', n: 8 }, steps: () => B.slice(25, 35) },
+    { id: 'open', name: 'Opening by seat', sub: 'The later the seat, the wider the range', pick: { type: 'RFI', n: 7, why: ['seat', 'suit'] },
+      steps: () => [B[10], { say: 'Same hand, different seat, different answer. The later you sit, the more hands you open.', ring: { dealer: 1, zones: 1 } }, B[19],
+        { say: 'UTG has five players behind who can wake up with a big hand. The Button has only the two blinds, and acts last after the flop.' },
+        R('UTG', FT('UTG'), 100, 0, 'UTG opens'), R('BTN', FT('BTN'), 100, 0, 'BTN opens'),
+        { say: 'Small blind: only the BB is left, but you play every street out of position. Raise or fold.' }] },
+    { id: 'vsopen', name: 'Facing an open', sub: 'Call, 3-bet or fold behind a raise', pick: { type: 'vs_open', f: s => s.hero !== 'BB', n: 7, why: ['price', 'fe', 'block', 'suit'] },
+      steps: () => [B[13], { say: 'In the BB you already paid 1, so you defend a lot. In the SB you play out of position: 3-bet or fold.', ring: { dealer: 1, hl: ['SB', 'BB'], blinds: 1 } }, B[20], B[21], B[24],
+        { say: 'In position (HJ, CO, BTN) a call invites a squeeze from the blinds. Mostly 3-bet or fold.' }, { say: 'Bluff with hands just below your calls, like A5s. Not AJo: it hates a 4-bet.' }, R('BTN', OP('CO', 'BTN'), 100, 0, 'BTN vs CO plays')] },
+    { id: 'bbdef', name: 'BB defense', sub: 'You already paid 1: the price is good', pick: { hero: 'BB', type: 'vs_open', st: ALL_ST, f: s => !shoved(s), n: 7, why: ['price', 'suit'] },
+      steps: () => [{ say: 'In the BB you already paid 1 and nobody acts after you. That makes the price to call small.' },
+        { say: 'Against a wide Button or SB, defend a lot. Against UTG the range is strong: junk folds, even at a good price.' },
+        R('BB', OP('BTN', 'BB'), 100, 0, 'BB vs BTN plays'), R('BB', OP('UTG', 'BB'), 100, 0, 'BB vs UTG plays'),
+        { say: 'Shorter stacks (20-40bb): the BB calls less, and its 3-bets turn into shoves.' }] },
+    { id: 'sb_def', name: 'SB: 3-bet or fold', sub: 'No calling from the small blind', pick: { type: 'vs_open', hero: 'SB', n: 7, why: ['fe', 'block', 'suit'] },
+      steps: () => [{ say: 'Small blind facing a raise: 3-bet or fold.' }, { say: 'Why no call? The BB is still behind and can squeeze, and you play every street out of position.' }, R('SB', OP('BTN', 'SB'), 100, 0, 'SB vs BTN 3-bets')] },
+    { id: 'vs3', name: 'Facing a 3-bet', sub: 'Fold, call or 4-bet', pick: { type: 'vs_3bet', n: 7, why: ['price', 'block', 'fe', 'suit'] },
+      steps: () => [B[11], B[12], { say: 'They re-raised you. Hands that were fine to open are often a fold now. Keep the best, call some suited hands in position.' }, B[22], B[23],
+        { say: 'When a blind 3-bets your open, you have position: you can call more, mostly pairs and suited broadways.' }] },
+    { id: 'suited', name: "Suited isn't free", sub: 'Same cards, with and without the suit', pick: { type: ['RFI', 'vs_open'], h: /^[2-9TJQKA]{2}[so]$/, n: 7, why: ['suit'] },
+      steps: () => [{ say: 'Same suit adds only about 3% equity. K3s from UTG is still a fold.' }, { say: 'But the suit makes flushes and flush draws, so the hand can keep going after the flop. Each question compares a hand with its twin.' }] },
+    { id: 'stack', name: 'Stack depth', sub: 'Why the same hand changes at 10bb', steps: () => B.slice(25, 35) },
     { id: 'odds', name: 'Pot odds & equity', sub: 'Is the price right?', pick: { src: 'tourney', type: 'call_push', hero: 'BB', odds: 1, n: 8 }, steps: oddsSteps },
     // Advanced: cash, all stacks
-    { id: 'v3ip', tab: 1, name: '3-bet from the blinds', sub: 'You opened, a blind 3-bets', pick: { type: 'vs_3bet', f: s => BL.includes(last(s)), n: 8 },
-      steps: () => [{ say: 'A blind 3-bets your open. You have position, so you can call more: pairs, suited broadways.' }, { say: 'Dominated offsuit hands like KJo and QJo still fold.' }] },
     { id: 'narrow', tab: 1, name: 'Watch ranges shrink', sub: 'Every action removes hands', steps: () => { const l = ['UTG:Fold', 'HJ:Fold', 'CO:Raise 2.5', 'BTN:3-bet 7.5', 'SB:Fold', 'BB:Fold', 'CO:Call 7.5']; return [
       { say: 'Every action tells you something. Watch two ranges shrink, hand by hand.' },
       { nr: [l, 3, ['CO']], say: 'CO opens to 2.5. Red: every hand CO opens.' },
       { nr: [l, 4, ['CO', 'BTN']], say: 'You 3-bet from the Button. Your range is small and strong.' },
       { nr: [l, 7, ['CO', 'BTN']], say: 'CO calls. Crossed out: hands CO folds or 4-bets. The best hands 4-bet, so what calls is narrow and has no AA or KK.' }]; } },
-    { id: 'squeeze', tab: 1, name: 'Squeeze', sub: 'An open and a caller in front', pick: { type: 'vs_open_callers', calls: 1, st: ALL_ST, n: 8 },
-      steps: () => [{ say: 'Someone opens, someone just calls. The caller is capped: with a monster they would have 3-bet.' }, { say: 'Squeeze: 3-bet big. Two players to beat, so calls get thin and raises get bigger.' }] },
-    { id: 'cold4', tab: 1, name: 'Cold 4-bet', sub: 'Open plus 3-bet before you', pick: { type: 'cold_4bet', n: 8 },
+    { id: 'squeeze', tab: 1, name: 'Squeeze', sub: 'An open and a caller in front', pick: { type: 'vs_open_callers', calls: 1, st: ALL_ST, hero: BL, ans: a => /^(3-bet|All-in)/.test(a), n: 7, why: ['fe', 'block', 'suit'] },
+      steps: () => [{ say: 'Someone opens, someone just calls. The caller is capped: with a monster they would have 3-bet.' }, { say: 'Squeeze: 3-bet big. Two players have to fold, but the dead money is bigger too.' }] },
+    { id: 'cold4', tab: 1, name: 'Cold 4-bet', sub: 'Open plus 3-bet before you', pick: { type: 'cold_4bet', n: 7, why: ['block', 'fe', 'suit'] },
       steps: () => [{ say: 'An open and a 3-bet before you act. Two strong ranges. Most hands are a fold, even pretty ones.' }, { say: 'Keep the very best. 4-bet them, or call a few in position.' }] },
-    { id: 'jam', tab: 1, name: '4-bets & all-in', sub: 'You 3-bet, they 4-bet: fold, call or shove', pick: { type: ['vs_4bet', 'vs_jam'], n: 8 },
+    { id: 'jam', tab: 1, name: 'Facing a 4-bet', sub: 'Fold, call or shove, and why blockers matter', pick: { type: ['vs_4bet', 'vs_jam'], st: ALL_ST, n: 7, why: ['block', 'price', 'fe'] },
       steps: () => [{ say: 'You 3-bet. They came back with a 4-bet. Now the pot is big and stacks are getting short.', ladder: 3 },
-        { say: 'Three answers: fold, call, or 5-bet all-in. Aces and kings go all-in. Some hands call in position. Most of the rest fold.' },
-        { say: 'A few small aces shove too: the ace blocks their aces. That is a bluff with a reason.' }] },
-    { id: 'blockers', tab: 1, name: 'Blockers', sub: 'A5s, AK and the 4-bet', pick: { type: ['vs_3bet', 'vs_4bet', 'cold_4bet'], st: ALL_ST, h: /^(A[2-5]s|AKo|AKs|AA|KK|AQo|AJo|KQo)$/, min: 70, n: 8 },
-      steps: () => [{ say: 'Holding an ace means they hold fewer aces: fewer AA and AK. That is a blocker.' }, { say: 'A5s blocks AA and AK and can still make a straight. The classic 4-bet bluff.' }, { say: 'AQo and KQo look strong, but they are crushed by a 4-bet range. Fold them.' }] },
-    { id: 'd40', tab: 1, name: '40bb: 4-bet = all-in', sub: 'Fewer calls, more shoves', pick: { st: 40, type: ['vs_open', 'vs_3bet', 'vs_4bet'], n: 10 },
-      steps: () => [{ say: '40bb. A 4-bet is basically all-in. Flatting 3-bets out of position almost disappears.', depth: 1 }, R('BB', OP('BTN', 'BB'), 40, 0, 'BB vs BTN, 40bb')] },
-    { id: 'd20', tab: 1, name: '20bb: 3-bet = shove', sub: 'High cards beat suited connectors', pick: { st: 20, type: ['RFI', 'vs_open', 'vs_3bet'], f: s => !shoved(s), n: 10 },
-      steps: () => [{ say: '20bb. A 3-bet would be most of your stack, so the 3-bet is all-in.', depth: 2 }, { say: 'High cards and fold equity gain value. A5s and 76s lose it: there is no stack left to win later.' }, R('SB', FT('SB'), 20, 0, 'SB first in, 20bb')] },
-    { id: 'shove20', tab: 1, name: 'Facing a shove', sub: '20bb cash, call or fold', pick: { st: 20, f: s => shoved(s) && s.acts.length === 2, n: 8 },
-      steps: () => [{ say: 'They shoved. No more betting: just your equity against their range versus the price.' }, { say: 'Calling needs a better hand than shoving: a call can never make them fold.' }] },
-    { id: 'bvb_st', tab: 1, name: 'Blind vs blind, every stack', sub: 'SB and BB at 20 to 100bb', pick: { st: ALL_ST, f: s => s.hero === 'SB' && s.type === 'RFI' || s.hero === 'BB' && opener(s) === 'SB' && s.type === 'vs_open', n: 10 },
-      steps: () => [{ say: 'Only the blinds left. Ranges are wide on both sides at every stack.' }, { say: 'Shorter stacks: the SB starts to shove, the BB calls less.' }] },
+        { say: 'Holding an ace means they hold fewer aces: fewer AA and AK. That is a blocker.' },
+        { say: 'Aces and kings go all-in. A few small aces shove too: the ace blocks their best hands. AQo and KQo look strong but are crushed by a 4-bet range.' }] },
+    { id: 'short', tab: 1, name: 'Short stacks: 3-bet = shove', sub: '20-40bb cash: shove, call a shove, or fold', pick: { st: [20, 40], f: s => s.acts.some(a => /^All-in/.test(a)), ans: (a, s) => /^All-in/.test(a) || /^Call/.test(a) && shoved(s), n: 7, why: ['price', 'fe', 'block'] },
+      steps: () => [{ say: '40bb: a 4-bet is basically all-in. 20bb: a 3-bet would be most of your stack, so the 3-bet is all-in.', depth: 2 },
+        { say: 'High cards and fold equity gain value. A5s and 76s lose it: there is no stack left to win later.' },
+        { say: 'Facing a shove there is no more betting: just your equity against their range versus the price. Calling needs a better hand than shoving.' }, R('SB', FT('SB'), 20, 0, 'SB first in, 20bb')] },
     // Tourney: 4-40bb, BB ante
-    { id: 't_ante', tab: 2, name: 'The ante', sub: 'More dead money, wider opens', pick: { src: 'tourney', st: [20, 25, 40], type: 'RFI', f: s => s.hero !== 'BB', n: 8 },
-      steps: () => [{ say: 'Tournament: the BB posts 1 blind plus 1 ante. The pot starts at 2.5, not 1.5.' }, { say: 'More to win before the flop: open wider, defend wider.' }, R('BTN', FT('BTN'), 25, 'tourney', 'BTN opens, 25bb')] },
-    { id: 't_push', tab: 2, name: 'Push or fold', sub: '4 to 8bb: shove or fold', pick: { src: 'tourney', type: 'push', n: 10 },
-      steps: () => [{ say: 'Under about 12bb: shove or fold. A small raise gives them a cheap re-shove.', depth: 3 }, { say: 'The later your seat, the fewer players can wake up with a hand. Shove wider.' }, R('BTN', FT('BTN'), 8, 'tourney', 'BTN shoves 8bb')] },
-    { id: 't_call', tab: 2, name: 'Calling a shove', sub: 'Tighter than shoving', pick: { src: 'tourney', type: 'call_push', n: 10 },
+    { id: 't_ante', tab: 2, name: 'The ante: a cheaper price', sub: 'More dead money, wider opens and defense', pick: { src: 'tourney', st: [20, 25, 40], f: s => s.type === 'RFI' && s.hero !== 'BB' && s.hero !== 'SB' || s.type === 'vs_open' && s.hero === 'BB' && !shoved(s) && !limped(s), n: 7, why: ['price', 'seat', 'suit'] },
+      steps: () => [{ say: 'Tournament: the BB posts 1 blind plus 1 ante. The pot starts at 2.5, not 1.5.' }, { say: 'More to win before the flop: open wider. The BB gets a huge price against a small open: defend much wider than in cash.' }, R('BTN', FT('BTN'), 25, 'tourney', 'BTN opens, 25bb'), R('BB', OP('BTN', 'BB'), 25, 'tourney', 'BB vs BTN, 25bb')] },
+    { id: 't_push', tab: 2, name: 'Push or fold', sub: '4 to 10bb: shove or fold', pick: { src: 'tourney', st: [4, 5, 6, 7, 8, 10], f: s => (s.type === 'push' || s.type === 'RFI') && s.hero !== 'BB' && !s.line.some(x => !/:Fold$/.test(x)), ans: a => /^All-in/.test(a), n: 7, why: ['fe', 'seat', 'block'] },
+      steps: () => [{ say: 'Under about 12bb: shove or fold. A small raise gives them a cheap re-shove.', depth: 3 }, { say: 'The later your seat, the fewer players can wake up with a hand. Shove wider.' }, R('BTN', FT('BTN'), 8, 'tourney', 'BTN shoves 8bb'), R('CO', FT('CO'), 10, 'tourney', 'CO plays 10bb')] },
+    { id: 't_call', tab: 2, name: 'Calling a shove', sub: 'Tighter than shoving', pick: { src: 'tourney', type: 'call_push', n: 7, why: ['price', 'block'] },
       steps: () => [{ say: 'Calling needs a better hand than shoving. A shove can win when they fold. A call never can.' }, R('BB', [...FT('BTN'), 'BTN:All-in 8', 'SB:Fold'], 8, 'tourney', 'BB calls BTN 8bb')] },
-    { id: 't_10', tab: 2, name: '10bb', sub: 'Shove, raise or fold', pick: { src: 'tourney', st: 10, type: ['RFI', 'vs_open'], f: s => !limped(s), n: 10 },
-      steps: () => [{ say: '10bb with ante. Shoving is the main weapon. A small raise is rare.' }, R('CO', FT('CO'), 10, 'tourney', 'CO plays 10bb')] },
-    { id: 't_limp', tab: 2, name: 'SB limp', sub: 'Complete for half a blind', pick: { src: 'tourney', type: 'RFI', hero: 'SB', n: 8 },
-      steps: () => [{ say: 'Folded to the SB with an ante. Completing costs 0.5 into a 2.5 pot. Cheap.' }, { say: 'So the solver limps a lot here. Strong hands limp too, so the limp is not weak.' }, R('SB', FT('SB'), 25, 'tourney', 'SB plays 25bb')] },
-    { id: 't_vslimp', tab: 2, name: 'BB vs limp', sub: 'Check, raise or shove', pick: { src: 'tourney', hero: 'BB', f: s => limped(s) && s.type === 'RFI', n: 8 },
-      steps: () => [{ say: 'The SB limps. You can check for free. Raise strong hands and some weak ones.' }, { say: 'Shorter stacks: the raise becomes a shove.' }] },
-    { id: 't_bb', tab: 2, name: 'BB defense, ante', sub: 'Great price, defend wide', pick: { src: 'tourney', st: [15, 20, 25, 40], type: 'vs_open', hero: 'BB', f: s => !shoved(s) && !limped(s), n: 8 },
-      steps: () => [{ say: 'Blind plus ante already in. A small open gives you a huge price. Defend much wider than in cash.' }, R('BB', OP('BTN', 'BB'), 25, 'tourney', 'BB vs BTN, 25bb')] },
-    { id: 't_reshove', tab: 2, name: 'Re-shove', sub: '15 to 25bb over an open', pick: { src: 'tourney', st: [15, 20, 25], type: 'vs_open', f: s => !shoved(s) && !limped(s) && s.hero !== 'BB', n: 8 },
-      steps: () => [{ say: '15-25bb and someone opens. A shove wins their open plus the blinds and ante, no flop needed.' }, { say: 'Too good to fold, too weak to call? Shove.' }] },
-    { id: 't_shove', tab: 2, name: 'Open-shove', sub: 'Folded to you at 15-25bb', pick: { src: 'tourney', st: [15, 20, 25], type: 'RFI', f: s => s.hero !== 'BB', n: 8 },
-      steps: () => [{ say: 'From about 25bb down, late seats start to shove instead of raise.' }, R('BTN', FT('BTN'), 15, 'tourney', 'BTN plays 15bb')] },
+    { id: 't_limp', tab: 2, name: 'The SB limp game', sub: 'SB completes, BB checks or raises', pick: { src: 'tourney', f: s => s.type === 'RFI' && (s.hero === 'SB' || s.hero === 'BB' && limped(s)), n: 7, why: ['limp', 'fe', 'suit'] },
+      steps: () => [{ say: 'Folded to the SB with an ante. Completing costs 0.5 into a 2.5 pot. Cheap.' }, { say: 'So the solver limps a lot here. Strong hands limp too, so the limp is not weak.' }, R('SB', FT('SB'), 25, 'tourney', 'SB plays 25bb'),
+        { say: 'In the BB against a limp you can check for free. Raise strong hands and some weak ones. Shorter stacks: the raise becomes a shove.' }] },
+    { id: 't_shove', tab: 2, name: 'Shove at 15-25bb', sub: 'Open-shove, or re-shove over an open', pick: { src: 'tourney', st: [15, 20, 25], f: s => s.hero !== 'BB' && !limped(s) && (s.type === 'RFI' || s.type === 'vs_open' && !shoved(s)), ans: a => /^All-in/.test(a), n: 7, why: ['fe', 'block', 'seat'] },
+      steps: () => [{ say: 'From about 25bb down, late seats start to shove instead of raise.' }, { say: 'Someone opens? A re-shove wins their open plus the blinds and ante, no flop needed. Too good to fold, too weak to call: shove.' }, R('BTN', FT('BTN'), 15, 'tourney', 'BTN plays 15bb')] },
     // Drills
     { id: 'book', tab: 3, name: 'Range book', sub: 'Every seat\'s opening range', open: () => openPlace('book', 'academy') },
     { id: 'draw', tab: 3, name: 'Draw the range', sub: 'Paint each seat\'s opens', steps: () => drawSteps('Paint every hand you would open.', ['UTG', 'HJ', 'CO', 'BTN', 'SB'].map(p => ({ draw: p, say: `${p}. Folded to you.` }))) },
@@ -420,7 +397,7 @@
       const [p, a] = x.split(':'), [v, amt] = a.split(' '), me = p === s.hero;
       if (v === 'Fold' && !inn.has(p)) return;
       const vb = v === 'Raise' && out.length ? ['raise to', 'raises to'] : VB[v];
-      out.push(`${me ? 'You' : p} ${vb[me ? 0 : 1]}${/to$/.test(vb[0]) ? ' ' + amt : ''}`); inn.add(p);
+      out.push(`${me ? (out.length ? 'you' : 'You') : p} ${vb[me ? 0 : 1]}${/to$/.test(vb[0]) ? ' ' + amt : ''}`); inn.add(p);
     });
     return (out.length ? out.join(', ') + '.' : 'Folded to you.') + ` You're ${s.hero}.`;
   }
@@ -429,11 +406,11 @@
     let s2 = h.length === 2 || h[2] === 'o' ? SU[(SU.indexOf(s1) + 1 + Math.floor(rnd() * 3)) % 4] : s1;
     return [h[0] + s1, h[1] + s2];
   }
-  // pick near-the-edge decisions with a clear answer (or, for the grid chapter, mixed ones) from the solver data
+  // pick decisions with a clear answer (>= 90%, best by >= 0.1bb) and a reason the data backs up
   function pickHands(c) {
     const P = c.pick, src = P.src === 'tourney' ? tspots : P.src === 'icm' ? ispots : spots, has = (v, x) => v === undefined || [].concat(v).includes(x), min = P.min || 90;
     const pool = src.filter(s => has(P.st === undefined && !P.src ? 100 : P.st, s.st) && has(P.type, s.type) && has(P.hero, s.hero) && has(P.op, opener(s)) && has(P.la, last(s)) && has(P.sc, s.sc) && (!P.f || P.f(s)) && (P.calls || !s.line.some(x => /:Call/.test(x))));
-    const out = [], used = new Set(), rnd = seeded(c.id), N = Math.min(P.n, 7);   // same questions every time; 4 taught + 3 recap
+    const out = [], used = new Set(), seat = {}, rnd = seeded(c.id), N = Math.min(P.n, 7);   // same questions every time; 4 taught + 3 recap
     for (let tries = 0; pool.length && out.length < N && tries < 3000; tries++) {
       const s = pool[Math.floor(rnd() * pool.length)], n = s.acts.length;
       let live = s.w.filter((v, i) => i % 2 === 0 && !(s.x && s.x.includes(v))); if (P.h) live = live.filter(i => P.h.test(HANDS[i]));
@@ -442,16 +419,16 @@
       const h = HANDS[hi], f = s.acts.map((_, k) => s.f.charCodeAt(hi * n + k) - 48), top = Math.max(...f);
       const fold = f[0] === top, want = out.length % 2 === 0;               // alternate fold / play answers (not with a hand filter)
       // edge-of-range hands first (the last ~20 hands in or the first ~20 out), with a clear answer (>= 70%). AA and 72o rarely (user 12-17)
-      if (P.mixed ? top > 75 || top < 40 : top < 90 || (!P.h && tries < 1500 && fold === want)) continue;
-      const key = s.st + s.hero + s.line.join() + h; if (used.has(key)) continue;
-      let why = P.mixed || P.odds ? undefined : preWhy(c, s, h, P.src); if (!P.mixed && !P.odds && !why) continue;   // only hands the data can explain
+      if (top < 90 || (!P.h && tries < 1500 && fold === want)) continue;
+      const key = s.st + s.hero + s.line.join() + h; if (used.has(key) || (tries < 2000 && (seat[s.hero] || 0) >= 2)) continue;   // spread the seats
+      let why = P.odds ? undefined : preWhy(c, s, h, P.src); if (!P.odds && !why) continue;   // only hands the data can explain
       if (P.odds) {                                                        // only hands where price vs equity gives the solver's answer
         const r = villainRange(s, P.src); if (!r) continue;
         const o = potOdds(s, P.src), q = eqVs(h, r); if (Math.abs(q - o.need) < 0.04 || (q > o.need) === fold) continue;
-        why = `Pay ${o.add} to win ${o.pot}: you need ${pc(o.need)}. ${h} has ${pc(q)} against their range. ${fold ? 'Fold.' : 'Call.'}`;
+        why = `${fold ? 'Fold' : 'Call'}. You pay ${o.add} into a final pot of ${o.pot}: you need ${pc(o.need)}. ${h} has ${pc(q)} against their shoving range.`;
       }
-      used.add(key);
-      out.push({ hero: s.hero, line: s.line, hand: h, cards: cardsFor(h, rnd), st: s.st, src: P.src, sp: s, say: (s.note ? s.note.replace(' · ', '. ') + '. ' : '') + tell(s), auto: 1, odds: P.odds, why });
+      used.add(key); seat[s.hero] = (seat[s.hero] || 0) + 1;
+      out.push({ hero: s.hero, line: s.line, hand: h, cards: cardsFor(h, rnd), st: s.st, src: P.src, sp: s, say: `${P.src === 'tourney' ? 'Tourney' : 'Cash'} ${s.st}bb. ` + (s.note ? s.note.replace(' · ', '. ') + '. ' : '') + tell(s), auto: 1, odds: P.odds, why });
     }
     return out;
   }
@@ -464,7 +441,7 @@
       const top = Math.max(...fr), bi = fr.indexOf(top), key = sn + b + nk + h;
       if (used.has(key) || (t < 1500 && bi === prev)) continue;
       const cards = BC_FLOP.deal(h, b), s = BC_FLOP.story(sp, nk); if (!cards || !s) continue;
-      const why = flopWhy(sp, b, nk, n, h, cards); if (!why) continue;   // only hands the data can explain
+      const why = flopWhy(sp, b, nk, n, h); if (!why) continue;   // only hands the data can explain
       used.add(key); prev = bi;
       out.push({ fl: [sn, b, nk], hand: h, cards, why, say: `${s.pre} ${s.now} You're ${s.hero}.` });
     }
@@ -482,60 +459,113 @@
   // the hand sits on the edge of the range (a neighbour plays differently), plus a chapter reason when the numbers agree.
   const seeded = id => { let s = 7; for (const ch of id) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
   const RANKS = '23456789TJQKA', VERB = a => ({ Fold: 'folds', Call: 'calls', Check: 'checks', Limp: 'limps', Raise: 'raises', '3-bet': '3-bets', '4-bet': '4-bets', '5-bet': '5-bets', 'All-in': 'shoves' })[a.split(' ')[0]] || a.split(' ')[0].toLowerCase();
-  // the next stronger and weaker hand of the same family: K9o -> KTo / K8o, 66 -> 77 / 55
-  function neighbours(h) {
-    const r1 = RANKS.indexOf(h[0]), r2 = RANKS.indexOf(h[1]), t = h.slice(2), mk = (a, b) => a === b ? RANKS[a] + RANKS[b] : RANKS[a] + RANKS[b] + t;
-    if (h.length === 2) return [r1 < 12 ? mk(r1 + 1, r1 + 1) : null, r1 > 0 ? mk(r1 - 1, r1 - 1) : null];
-    return [r2 + 1 < r1 ? mk(r1, r2 + 1) : null, r2 > 0 ? mk(r1, r2 - 1) : null];
-  }
   const topOf = (s, h) => { const f = freqs(s, h), m = Math.max(...f); return { k: f.indexOf(m), m }; };
-  const playAs = (s, h) => { const t = topOf(s, h); return t.m < 75 ? 'mixes' : VERB(s.acts[t.k]); };
-  // the edge line: why this exact hand gets this answer (null = not on an edge, so not explained here)
-  function edgeWhy(s, h, best) {
-    const [up, dn] = neighbours(h), a = VERB(s.acts[best]);
-    const diff = x => x && playAs(s, x) !== a;
-    if (dn && diff(dn) && (!up || !diff(up))) return `${h} is the last ${h.length === 2 ? 'pair' : h[0] + 'x' + (h[2] === 's' ? ' suited' : ' offsuit')} that ${a} here: ${dn} already ${playAs(s, dn)}.`;
-    if (up && diff(up)) return `${up} ${playAs(s, up)}, but ${h} is one step weaker and ${a}.`;
-    return null;
-  }
-  // chapter reasons, each from the data and only when it points the same way as the answer
-  function seatWhy(s, h, src) {   // the same hand from every first-in seat
+  const AGG = a => /^(Raise|3-bet|4-bet|5-bet|All-in)/.test(a), NOUN = a => ({ Raise: 'raise', '3-bet': '3-bet', '4-bet': '4-bet', '5-bet': '5-bet', 'All-in': 'shove' })[a.split(' ')[0]];
+  // reasons (review 12-21): seat, price, blockers, playability (the suit), fold equity. Each comes from the data and must point the same way as the answer.
+  function seatWhy(s, h, src, best) {   // the same hand from every first-in seat
+    if (s.type !== 'RFI' && s.type !== 'push') return null;
     const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB'].map(p => { const sp = findSpot(p, POS.slice(0, POS.indexOf(p)).map(x => x + ':Fold'), s.st, src); return sp ? [p, topOf(sp, h).k > 0] : null; }).filter(Boolean);
     const on = seats.filter(x => x[1]).map(x => x[0]), off = seats.filter(x => !x[1]).map(x => x[0]);
-    if (!on.length || !off.length) return null;
-    return `${h} first in: plays from ${on.join(', ')}; folds from ${off.join(', ')}.`;
+    if (!on.length || !off.length || on.includes(s.hero) !== best > 0) return null;
+    return `${h} first in plays from ${on.join(', ')} and folds from ${off.join(', ')}: the fewer players behind you, the fewer can wake up with a better hand.`;
   }
-  function priceWhy(s, h, src, best) {   // a call (or a fold) against a single raise or shove: price vs equity
+  function priceWhy(s, h, src, best) {   // a call (or a fold) against one raiser: price vs equity
     if (!/^(Call|Fold)/.test(s.acts[best]) || !s.acts.some(a => /^Call/.test(a))) return null;
     const r = villainRange(s, src); if (!r || !EQ) return null;
-    const ag = s.line.find(x => !/:Fold$/.test(x)), [v, act] = ag.split(':'), to = +act.split(' ').pop();
-    const mine = s.hero === 'BB' ? 1 : s.hero === 'SB' ? 0.5 : 0, add = +(to - mine).toFixed(2), pot = +(s.pot + add).toFixed(2), need = add / pot, q = eqVs(h, r);
-    const call = /^Call/.test(s.acts[best]);
-    if (call !== q > need || Math.abs(q - need) < 0.03) return null;
-    return `You pay ${add} to win ${pot}: you need ${pc(need)}. ${h} has ${pc(q)} against the ${v} ${act.split(' ')[0].toLowerCase()} range.`;
+    const ag = s.line.filter(x => who(x) !== s.hero && !/:(Fold|Call|Check)$/.test(x)).pop(), [v, act] = ag.split(':'), to = +act.split(' ').pop();
+    let mine = s.hero === 'BB' ? 1 : s.hero === 'SB' ? 0.5 : 0; s.line.forEach(x => { if (who(x) === s.hero) { const a = +x.split(' ').pop(); if (!isNaN(a)) mine = a; } });
+    const add = +(to - mine).toFixed(2), pot = +(s.pot + add).toFixed(2), need = add / pot, q = eqVs(h, r), call = /^Call/.test(s.acts[best]);
+    if (!(add > 0) || call !== q > need || Math.abs(q - need) < 0.03) return null;
+    return `You pay ${add} into a final pot of ${pot}: you need ${pc(need)}. ${h} has ${pc(q)} against the ${v} ${NOUN(act) || act.split(' ')[0].toLowerCase()} range.`;
   }
-  function blockWhy(h) {   // what your cards remove from AA, KK and AK
+  function blockWhy(s, h, best) {   // what your cards remove from AA, KK and AK
+    if (!AGG(s.acts[best])) return null;
     const nA = [...h.slice(0, 2)].filter(x => x === 'A').length, nK = [...h.slice(0, 2)].filter(x => x === 'K').length, C2 = n => n * (n - 1) / 2;
     const out = [['AA', 6, C2(4 - nA)], ['KK', 6, C2(4 - nK)], ['AK', 16, (4 - nA) * (4 - nK)]].filter(x => x[2] < x[1]).map(([x, all, n]) => `${x} ${all} → ${n}`);
     return out.length ? `Your cards cut their best hands: ${out.join(', ')} combos.` : null;
   }
-  function preWhy(c, s, h, src) {
-    const f = freqs(s, h), m = Math.max(...f), best = f.indexOf(m); if (m < 90) return null;
-    const e = edgeWhy(s, h, best); if (!e) return null;
-    const P = c.pick, extra = (P.type === 'RFI' || c.id.startsWith('o_')) && !P.src ? seatWhy(s, h, src) : c.id === 'blockers' ? (best > 0 ? blockWhy(h) : null) : priceWhy(s, h, src, best);
-    const n = s.acts.length, i = HANDS.indexOf(h), ev = s.e[i * n + best] / 100, alt = s.acts.map((_, k) => k === best ? null : s.e[i * n + k] / 100).filter(x => x !== null), gap = ev - Math.max(...alt);
-    const evl = gap < 0.05 ? `A close call: the next best play is only ${gap.toFixed(2)}bb worse.` : `${s.acts[best].split(' ')[0]} is worth ${gap.toFixed(2)}bb more than the next best play.`;
-    return [`${s.acts[best].split(' ')[0]}.`, e, extra, evl].filter(Boolean).join(' ');
+  function suitWhy(s, h, best) {   // the same two ranks with and without the suit
+    if (h.length === 2) return null;
+    const sib = h.slice(0, 2) + (h[2] === 's' ? 'o' : 's'), t = topOf(s, sib); if (t.m < 75 || (t.k > 0) === (best > 0)) return null;
+    if (h[2] === 's' && best > 0) return `${h} plays, but ${sib} folds: the suit adds flushes and flush draws, so the hand can keep going after the flop.`;
+    if (h[2] === 'o' && !best) return `${h} folds, but ${sib} plays: without the suit it makes far fewer flushes and strong draws.`;
+    return null;
   }
-  function flopWhy(sp, b, nk, n, h, cards) {
+  // how often everyone left folds to an aggressive action (chained through the solver's own spots; null when a spot is missing)
+  function foldEq(s, act, src) {
+    const S = src === 'tourney' ? tspots : spots, out = new Set(s.line.filter(x => /:Fold$/.test(x)).map(who)).add(s.hero), left = POS.filter(p => !out.has(p)).length;
+    let p = 1, line = s.line.concat(s.hero + ':' + act);
+    for (let n = 0; n < left; n++) {
+      const k = line.join('/'), sp = S.find(x => x.st === s.st && x.line.join('/') === k), fi = sp ? sp.acts.indexOf('Fold') : -1; if (fi < 0) return null;
+      p *= sp.tot[fi] / 100; line = line.concat(sp.hero + ':Fold');   // tot = the whole range's action split (w is a sampling weight, not the range)
+    }
+    return left ? p : null;
+  }
+  function feWhy(s, h, src, best) {
+    const n = s.acts.length, i = HANDS.indexOf(h), aggs = s.acts.map((a, k) => k).filter(k => AGG(s.acts[k])); if (!aggs.length) return null;
+    const ak = AGG(s.acts[best]) ? best : aggs.sort((x, y) => s.e[i * n + y] - s.e[i * n + x])[0], p = foldEq(s, s.acts[ak], src); if (p == null) return null;
+    if (ak === best) return p >= 0.3 ? `When you ${NOUN(s.acts[ak])}, everyone folds ${pc(p)} of the time and the ${s.pot}bb in the middle is yours.` : null;
+    return p < 0.45 ? `A ${NOUN(s.acts[ak])} would take the pot right away only ${pc(p)} of the time.` : null;
+  }
+  function limpWhy(s, h, best) {   // completing from the SB
+    if (!/^Limp/.test(s.acts[best]) || !EQ) return null;
+    const q = eqVs(h, new Array(169).fill(1)); if (q < 0.3) return null;
+    return `Completing costs only 0.5bb to play a ${s.pot + 0.5}bb pot, and ${h} has ${pc(q)} against a random hand.`;
+  }
+  function preWhy(c, s, h, src) {
+    const P = c.pick, f = freqs(s, h), best = f.indexOf(Math.max(...f)); if (f[best] < 90) return null;
+    const n = s.acts.length, i = HANDS.indexOf(h), ev = s.acts.map((_, k) => s.e[i * n + k] / 100), order = ev.map((_, k) => k).sort((x, y) => ev[y] - ev[x]);
+    if (order[0] !== best || ev[best] - ev[order[1]] < 0.1) return null;          // the answer must clearly beat the next play (>= 0.1bb)
+    if (best > 0 && P.ans && !P.ans(s.acts[best], s)) return null;
+    const R = { seat: () => seatWhy(s, h, src, best), price: () => priceWhy(s, h, src, best), fe: () => feWhy(s, h, src, best), suit: () => suitWhy(s, h, best), limp: () => limpWhy(s, h, best),
+      block: () => { const b = blockWhy(s, h, best), e = b && feWhy(s, h, src, best); return b && (e ? b + ' ' + e : b); } };
+    let why = null; for (const k of P.why || []) if ((why = R[k]())) break;
+    if (!why) return null;
+    const nm = k => s.acts[k].split(' ')[0];
+    return `${nm(best)}. ${why} ${nm(best)} beats ${nm(order[1]).toLowerCase()} by ${(ev[best] - ev[order[1]]).toFixed(2)}bb.`;
+  }
+  // flop: what a hand class makes on this board, the same for every suit combo of the class (else null: the data averages the combos)
+  const RK = '23456789TJQKA';
+  function cardDesc(cards, bd) {
+    const all = cards.concat(bd), mine = new Set(cards), suit = x => all.filter(c => c[1] === x), ranks = cs => new Set(cs.map(c => c[0] === 'A' ? [12, -1] : [RK.indexOf(c[0])]).flat());
+    const runs = set => { const out = []; for (let lo = -1; lo <= 8; lo++) { const need = [0, 1, 2, 3, 4].map(d => lo + d); out.push(need.filter(r => !set.has(r))); } return out; };
+    const hr = ranks(cards), uses = (lo) => [0, 1, 2, 3, 4].some(d => hr.has(lo + d));
+    const flS = 'shdc'.split('').find(x => suit(x).length >= 5 && suit(x).some(c => mine.has(c)));
+    const st = runs(ranks(all)).some((m, j) => !m.length && uses(j - 1));
+    let made = flS ? 'a flush' : st ? 'a straight' : null;
+    if (!made) {
+      const k = BC_LAB.kind(cards, bd), top = Math.max(...bd.map(c => RK.indexOf(c[0]))), pp = cards[0][0] === cards[1][0] && RK.indexOf(cards[0][0]) > top;
+      const cnt = r => bd.filter(c => c[0] === r).length, [r1, r2] = [cards[0][0], cards[1][0]];
+      const big = r1 === r2 ? (cnt(r1) ? 'a set' : null) : cnt(r1) && cnt(r2) ? 'two pair' : cnt(r1) === 2 || cnt(r2) === 2 ? 'trips' : null;
+      made = [big || 'two pair or better', pp ? 'an overpair' : 'top pair', 'a weaker pair', null, null][k];
+    }
+    let draw = null;
+    if (!flS && !st) {
+      const fd = 'shdc'.split('').find(x => suit(x).length === 4 && suit(x).some(c => mine.has(c)));
+      const outs = new Set(); runs(ranks(all)).forEach((m, j) => { if (m.length === 1 && uses(j - 1)) outs.add(m[0]); });
+      const sd = outs.size >= 2 ? 'an open-ender' : outs.size ? 'a gutshot' : null;
+      const f = fd ? (cards.some(c => c === 'A' + fd) ? 'the nut flush draw' : 'a flush draw') : null;
+      draw = f && sd ? f + ' and ' + sd : f || sd;
+    }
+    return made ? made + (draw ? ' and ' + draw : '') : draw ? draw + ' and no pair' : 'no pair and no draw';
+  }
+  function classDesc(h, bd) {
+    const used = new Set(bd), seen = new Set();
+    for (const x of 'shdc') for (const y of 'shdc') {
+      if (h.length === 2 ? x >= y : h[2] === 's' ? x !== y : x === y) continue;
+      const a = h[0] + x, b = h[1] + y; if (used.has(a) || used.has(b)) continue;
+      seen.add(cardDesc([a, b], bd)); if (seen.size > 1) return null;
+    }
+    return seen.size ? [...seen][0] : null;
+  }
+  function flopWhy(sp, b, nk, n, h) {
     const fr = n.h[h], m = Math.max(...fr), bi = fr.indexOf(m); if (m < 85 || (n.x || []).includes(h) || !window.BC_LAB) return null;
-    const bd = b.match(/../g), mine = BC_LAB.kind(cards, bd), same = [];
-    for (const [x, xf] of Object.entries(n.h)) { const cs = BC_FLOP.deal(x, b); if (cs && BC_LAB.kind(cs, bd) === mine) same.push(xf); }
-    if (same.length < 3) return null;
+    const bd = b.match(/../g), mine = classDesc(h, bd); if (!mine) return null;
+    const e = n.e && n.e[h], gap = e ? e[bi] - Math.max(...e.filter((_, k) => k !== bi)) : null; if (e && gap < 0.1) return null;
+    const same = Object.entries(n.h).filter(([x]) => x !== h && classDesc(x, bd) === mine).map(([, xf]) => xf); if (same.length < 2) return null;
     const share = same.reduce((a, xf) => a + xf[bi], 0) / same.length; if (share < 75) return null;
-    const cls = BC_LAB.FLOP_T[mine].toLowerCase(), e = n.e && n.e[h];
-    const evl = e ? ` ${n.a[bi].split(' ')[0]} keeps ${(e[bi] - Math.max(...e.filter((_, k) => k !== bi))).toFixed(2)}bb more than ${n.a.length > 2 ? 'the next best play' : n.a[1 - bi].split(' ')[0].toLowerCase()}.` : '';
-    return `On ${pretty(bd)} your ${h} is: ${cls}. Hands like it ${VERB(n.a[bi]).replace(/s$/, '')} ${Math.round(share)}% of the time here.${evl}`;
+    const act = n.a[bi].split(' ')[0], evl = e ? ` ${act} keeps ${gap.toFixed(2)}bb more than ${n.a.length > 2 ? 'the next best play' : n.a[1 - bi].split(' ')[0].toLowerCase()}.` : '';
+    return `On ${pretty(bd)} your ${h} has ${mine}. Other hands with ${mine} ${VERB(n.a[bi]).replace(/s$/, '')} ${Math.round(share)}% of the time here.${evl}`;
   }
   const pretty = bd => bd.map(c => (c[0] === 'T' ? '10' : c[0]) + SYM[c[1]]).join(' ');
   function chapterSteps(c) {
