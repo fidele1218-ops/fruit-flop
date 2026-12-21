@@ -430,3 +430,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 #lobby .tbl .rt em{font-style:normal;font-size:13px;font-weight:800;color:#2F7A3E}#lobby .tbl .rt em::before{content:'Best ';font-weight:600;color:#8A8478}
 #lobby .tbl .rt .lk{font-size:14px}
 #lobby .tbl.soon{opacity:.55}#lobby .tbl.soon .rt .tg{background:#F4EFE4}
+/* table positions (user 12-21): a big dealer puck in front of the button seat, and each seat's position as a pill (BTN gold, blinds blue) */
+.dbtn{width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid #1B1A17;border-radius:50%;background:#FFE08A;box-shadow:0 3px 0 #1B1A17;display:flex;align-items:center;justify-content:center;line-height:1;z-index:2;animation:dbIn .5s cubic-bezier(.3,1.6,.5,1)}
+.dbtn b{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px dashed rgba(27,26,23,.5);background:#FFFDF8;font:800 14px 'Space Grotesk',system-ui;color:#1B1A17}
+@keyframes dbIn{from{transform:scale(.3);opacity:0}}
+.ntag em{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#1B1A17;color:#FFF4D6;font:800 11.5px/1.45 'Space Grotesk',system-ui;vertical-align:2px}
+.ntag em.p-BTN{background:#FFE08A;color:#1B1A17;box-shadow:inset 0 0 0 1.5px #1B1A17}
+.ntag em.p-SB,.ntag em.p-BB{background:#3B6FB6;color:#FFFDF8}
+.tbl .need{margin-top:3px;font-size:12.5px;font-weight:700;color:#B0472F}
+#lobby .tbl .rt .tg.lk{background:#F4EFE4}
+.tbl.nudge{animation:nudge .35s}@keyframes nudge{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* Bar v2 (user 12-21: no sudden scroll, less text): stage + one fixed card; one line at a time; the question and the end buttons take the ◀ ▶ row's place */
+#plBody:has(#barStage){overflow:hidden;padding-bottom:14px;flex:1;min-height:0}
+#plBody:has(#barStage) #barStage{width:min(100%,calc((100dvh - 250px) * 390 / 560));margin:0 auto}
+#barCard{flex:1;min-height:0;gap:6px;padding-top:2px}
+#barCard .bHead b{font-size:18px;line-height:1.2}#barCard .bHead small{font-size:12px}
+#barCard #rpCap{flex:0 1 auto;min-height:0;overflow:auto;font-size:17px;line-height:1.4;margin:0}#barCard #rpCap:empty{display:none}
+#barCard #rpCap.bAsk:not(.sm){font-weight:800;color:#1B1A17}
+#barCard #rpCap.verdict.ok{color:#1E8C4E}#barCard #rpCap.verdict.no{color:#B0472F}
+#barCard .take{flex:none;margin:0;font-size:22px}
+#barCard.asking #rpBar,#barCard.done #rpBar{display:none}
+#barCard #rpQ:empty{display:none}#barCard #rpQ .tActs.ch{margin:0}
+#rpEnd{display:flex;gap:8px;flex:none}#rpEnd #barAgain{flex:none;width:56px;height:44px;margin:0;border:2.5px solid #1B1A17;border-radius:12px;font-size:20px;padding:0}#rpEnd #barNext{flex:1;height:44px}
+#barCard #rpQ,#barCard #rpBar,#rpEnd{margin-top:auto}
+/* Range Lab v3 (user 12-21 "too cluttered"): spot line, move line + flop, one big grid with tabs, one sentence, moves */
+#lab{gap:10px}
+.lbLine{justify-content:flex-start;gap:2px}.lbLine #lbBack{width:34px;height:30px;margin-right:6px;border:2.5px solid #1B1A17;border-radius:9px;background:#FFFDF8;font-weight:800;font-size:13px}.lbLine #lbBack:disabled{opacity:.35}
+.lbFlop{display:inline-flex;align-items:center;gap:3px;border:0;background:none;padding:0}.lbFlop .lbC{width:28px;height:36px;font-size:14px;border-width:2px}.lbFlop u{text-decoration:none;font-weight:800;font-size:16px;margin-left:2px;color:#6E695E}
+.lbTabs{display:grid;grid-template-columns:1fr 1fr;border:2.5px solid #1B1A17;border-radius:14px;overflow:hidden}
+.lbTabs button{border:0;padding:6px 4px;background:#FFFDF8;font:800 16px 'Space Grotesk',system-ui;color:#6E695E;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.lbTabs button small{font-size:13px;font-weight:700}.lbTabs button.on{background:#FFE3D6;color:#1B1A17}.lbTabs button.me.on{background:#DCEBFA}
+.lbTabs button+button{border-left:2.5px solid #1B1A17}
+.lbOne .lbG b{font-size:10px}
+.lbSay{border:0;background:none;padding:0 2px;font-size:16px;text-align:center;color:#3A372F}
+.lbWho{font-size:14px;color:#6E695E;font-weight:700;line-height:1.2}#lab .lbActs{margin-top:0;position:static}
+.lbActs .act small{font-size:13px}
+.lbSheet{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFF6DA}
+.lbSheet>b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}
+.lbChips{display:flex;gap:6px}.lbChips button{flex:1;padding:6px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17;display:flex;flex-direction:column;align-items:center}
+.lbChips button small{font-size:12px;font-weight:600;color:#6E695E}.lbChips button.on{background:#1B1A17;color:#FFE08A}.lbChips button.on small{color:#E6E1D6}

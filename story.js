@@ -758,7 +758,7 @@
       BS.board = f.board; BS.pot = f.pot; BS.bub = f.bub || []; BS.say = null;
       BS.note = f.note || ''; BS.dim = f.ask && !quizzed ? 0.4 : 0;
       $$('#rpBar .dot').forEach((d, j) => d.classList.toggle('on', j <= i));
-      const cap = $('#rpCap'); if (cap) cap.textContent = sents.slice(0, 1 + Math.floor(i * sents.length / frames.length)).join(' ');
+      const cap = $('#rpCap'); if (cap && !(f.ask && !quizzed)) { cap.className = 'bAsk sm'; cap.textContent = end && R.result ? R.result : sents[Math.min(sents.length - 1, Math.floor(i * sents.length / frames.length))]; }   // one line at a time (user 12-21: too much text)
     };
     const ctrl = () => `<div id="rpBar"><button id="rpBack" aria-label="Back">◀</button><button id="rpPlay">${playing ? '❚❚' : '▶'}</button><button id="rpFwd" aria-label="Next">▶</button><button id="rpAgain">↺</button><span>${frames.map(() => '<i class="dot"></i>').join('')}</span></div>`;
     const bindCtrl = () => {
@@ -771,7 +771,7 @@
         playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, 1700);
       };
       $('#rpPlay').onclick = () => { sfx('tap'); if (playing) stop(); else { playing = true; $('#rpPlay').textContent = '❚❚'; tick(); } };
-      $('#rpAgain').onclick = () => { sfx('tap'); stop(); k = 0; show(0); playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, 900); };
+      $('#rpAgain').onclick = () => { sfx('tap'); stop(); k = 0; finished = false; show(0); playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, 900); };
     };
     const stop = () => { playing = false; clearTimeout(timer); const b = bar && bar.isConnected && $('#rpPlay'); if (b) b.textContent = '▶'; };
     const tick = () => {
@@ -783,22 +783,23 @@
       timer = setTimeout(tick, frames[k].ask ? 300 : 1700);
     };
     const ask = () => {
-      sfx('turn'); stop();
-      $('#rpQ').innerHTML = `<div class="bAsk">${R.ask.q}</div><div class="tActs ch">${R.ask.opts.map((o, i) => `<button class="act" data-k="${i}">${o}</button>`).join('')}</div>`;
+      sfx('turn'); stop();                                                  // the question takes the caption's place and its buttons take the ◀ ▶ row: nothing grows below
+      const box = $('#barCard'), cap = $('#rpCap'); box.classList.add('asking'); cap.className = 'bAsk'; cap.textContent = R.ask.q;
+      $('#rpQ').innerHTML = `<div class="tActs ch">${R.ask.opts.map((o, i) => `<button class="act" data-k="${i}">${o}</button>`).join('')}</div>`;
       $$('#rpQ .act').forEach(b => b.onclick = () => {
         const i = +b.dataset.k, ok = i === R.ask.ans; quizzed = true; BS.dim = 0;
         $$('#rpQ .act').forEach(x => { x.disabled = true; if (+x.dataset.k === R.ask.ans) x.classList.add('ans'); else if (x === b) x.classList.add('miss'); });
-        sfx(ok ? 'good' : 'bad'); 
-        playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, 700);
+        sfx(ok ? 'good' : 'bad'); cap.className = 'bAsk verdict ' + (ok ? 'ok' : 'no'); cap.textContent = (ok ? '✓ Right: ' : '✗ They played: ') + R.ask.opts[R.ask.ans];
+        setTimeout(() => { if (!bar.isConnected) return; box.classList.remove('asking'); $('#rpQ').innerHTML = ''; playing = true; $('#rpPlay').textContent = '❚❚'; tick(); }, 1300);
       });
     };
     let finished = false;
-    const finish = () => { if (finished) return; finished = true; sfx('flip'); if (R.result && $('#rpQ')) $('#rpQ').insertAdjacentHTML('beforeend', `<div class="bAsk sm">${R.result}</div>`); done(); };
-    panel(`<div class="bAsk sm" id="rpCap"></div>${ctrl()}<div id="rpQ"></div>`, bindCtrl);
+    const finish = () => { if (finished) return; finished = true; sfx('flip'); done(); };
+    panel(`<div class="bAsk sm" id="rpCap"></div><div id="rpQ"></div>${ctrl()}`, bindCtrl);
     bar = $('#rpBar'); show(0); timer = setTimeout(tick, 1500);
     BS.timers.push(timer);
   }
-  const sentences = t => (t.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [t]).map(x => x.trim()).filter(Boolean);
+  const sentences = t => t.split(/(?<=[.!?]['"”’)]?)\s+(?=[A-Z0-9"“‘'(])/).map(x => x.trim()).filter(Boolean);   // "56.6%" or "No. 1" stay in one sentence
   const beat = txt => 1400 + txt.length * 55;                                    // reading time: typing (~26ms/char) + ~44ms/char to read
   const talkBar = n => `<div id="rpBar"><button id="rpBack" aria-label="Back">◀</button><button id="rpPlay">❚❚</button><button id="rpFwd" aria-label="Next">▶</button><button id="rpAgain">↺</button><span>${'<i class="dot"></i>'.repeat(n)}</span></div>`;
   function talk(n, show, dur, done) {                                            // step through n beats: auto-advance, ◀ ▶▶ ↺, pause
@@ -811,7 +812,7 @@
     const go2 = i => { stop(); k = Math.max(0, Math.min(n - 1, i)); paint(); if (k === n - 1) end(); };
     $('#rpBack').onclick = () => { sfx('tap'); go2(k - 1); };
     $('#rpFwd').onclick = () => { sfx('tap'); const was = playing; go2(k + 1); if (was && k < n - 1) { playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, dur(k)); BS.timers.push(timer); } };   // skipping ahead keeps auto-play going
-    $('#rpAgain').onclick = () => { sfx('tap'); go2(0); playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, dur(0)); };
+    $('#rpAgain').onclick = () => { sfx('tap'); ended = false; go2(0); playing = true; $('#rpPlay').textContent = '❚❚'; timer = setTimeout(tick, dur(0)); };
     $('#rpPlay').onclick = () => { sfx('tap'); if (playing) stop(); else { playing = true; $('#rpPlay').textContent = '❚❚'; tick(); } };
     paint(); timer = setTimeout(tick, dur(0)); BS.timers.push(timer);
   }
@@ -831,10 +832,12 @@
     const panel = (html, bind) => { box.innerHTML = head + html; bind && bind(box); };
     const close = () => {
       store.set({ barSeen: seen.includes(c.id) ? seen : seen.concat(c.id) });
-      if (!c.replay) box.insertAdjacentHTML('beforeend', `<div class="bAsk sm">${c.text}</div>`);
-      box.insertAdjacentHTML('beforeend', `${c.take ? `<p class="take">${c.take}</p>` : ''}${$('#rpAgain') ? '<button class="pill ghost" id="barAgain">↺ Watch again</button>' : ''}<button class="pill" id="barNext">Another story${isPro() ? '' : ' · 🧃 1'}</button>`);
+      // end: the take under the last line, and the ◀ ▶ row turns into ↺ + Another story (no full text dump, nothing new below)
+      if (c.take) $('#rpCap').insertAdjacentHTML('afterend', `<p class="take">${c.take}</p>`);
+      box.classList.add('done');
+      box.insertAdjacentHTML('beforeend', `<div id="rpEnd"><button class="pill ghost" id="barAgain" aria-label="Watch again">↺</button><button class="pill" id="barNext">Another story${isPro() ? '' : ' · 🧃 1'}</button></div>`);
       $('#barNext').onclick = () => spendJuice(() => nextBarCard(B, names));   // each story costs 1 Juice (user 12-17)
-      if ($('#barAgain')) $('#barAgain').onclick = () => $('#rpAgain') && $('#rpAgain').click();
+      $('#barAgain').onclick = () => { sfx('tap'); box.classList.remove('done'); $$('#barCard .take,#rpEnd').forEach(x => x.remove()); $('#rpAgain').click(); };
     };
     const bx = seat ? (seat.offsetLeft + seat.offsetWidth / 2) * W / $('#barStage').clientWidth : 195;
     const hy = 262;                                                        // counter edge under the regulars: bubbles hang below it, tail up
@@ -844,7 +847,7 @@
     } else {                                                                     // tips and hands without replay data: a regular tells it, line by line
       const lines = c.dialog && c.dialog.length ? c.dialog : sentences(c.text);
       const txtOf = L => nick(typeof L === 'string' ? L : L.line || L.text);
-      panel(talkBar(lines.length));
+      panel(`<div class="bAsk sm" id="rpCap"></div>${talkBar(lines.length)}`);   // the lines are spoken on the stage; the slot only holds the take at the end
       talk(lines.length, i => {
         const L = lines[i], mine = typeof L === 'object' && /hero|you/i.test(L.who || '');
         BS.say = { x: mine ? 300 : bx, y: hy, txt: txtOf(L), sm: 1, t0: T };

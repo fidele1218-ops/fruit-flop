@@ -51,7 +51,7 @@ const GEO = [
   { name: 'Dex', x: 306, head: 214, S: 132, bx: 264, by: 300 },
   { name: 'Rosa', x: 352, head: 372, S: 164, bx: 290, by: 404 }
 ];
-const RUN = 20;
+const RUN = 10;   // hands per run (user 12-21: 10)
 
 // ---------- storage ----------
 const store = {
@@ -97,6 +97,19 @@ function showPro(why) {
   $('#proSheet').classList.remove('hidden'); reactRv('proRv', 'F_Hero', why === 'juice' ? 'cry' : 'wave');   // your peach peeks over the sheet
 }
 setInterval(paintJuice, 30000);
+// tables open in order inside each lobby row (user 12-21): a table opens once the one before it had a perfect run (10/10).
+// The first table of a row is always open; developer mode opens everything. Flop tables also need Pro.
+function prevTable(T) {
+  const K = T.kind || 'cash'; let prev = null, row = null;
+  for (const t of TABLES) {
+    if ((t.kind || 'cash') !== K) continue;
+    if (t.row && t.row !== row) { row = t.row; prev = null; }
+    if (t === T) return prev;
+    if (!t.soon) prev = t;
+  }
+  return null;
+}
+const cleared = T => { const p = prevTable(T); return !p || unlocked() || bestOf(p.id) >= 100 || bestOf(T.id) > 0; };   // a table you already played stays open
 function saveBest(id, pct) { const b = Object.assign({}, store.get().best || {}); if (pct > (b[id] || 0)) { b[id] = pct; store.set({ best: b }); return true; } return false; }
 
 // ---------- scale to screen ----------
@@ -359,19 +372,21 @@ function drawLobby() {
   let row = null;
   TABLES.filter(T => (T.kind || 'cash') === K).forEach(T => {
     if (T.row && T.row !== row) { row = T.row; const h = document.createElement('div'); h.className = 'secT'; h.innerHTML = `<span>${row}</span>`; box.appendChild(h); }
-    const best = bestOf(T.id), pro = !!T.flop, open = !T.soon && (!pro || isPro());   // preflop tables all open; flop tables = Pro
+    const best = bestOf(T.id), pro = !!T.flop, gate = !T.soon && !cleared(T), open = !T.soon && !gate && (!pro || isPro());   // in order; flop tables = Pro
     const b = document.createElement('button');
     b.className = 'tbl' + (T.soon ? ' soon' : open ? '' : ' locked');
     // a poker chip with the stack, the name with its depth, the moves you practise as one line of dots, and on the right what it costs and your best
     const [depth, moves = ''] = T.sub.split(' · '), dark = parseInt(T.felt.slice(1, 3), 16) < 128;
-    const tag = T.soon ? '<span class="tg">Soon</span>' : !open ? '<span class="tg pro">PRO</span>' : isPro() ? '' : '<span class="tg">🧃 1</span>';
+    const tag = T.soon ? '<span class="tg">Soon</span>' : gate ? '<span class="tg lk">🔒</span>' : !open ? '<span class="tg pro">PRO</span>' : isPro() ? '' : '<span class="tg">🧃 1</span>';
+    const need = gate ? `<div class="need">Clear ${prevTable(T).name} 10/10 to open</div>` : '';
     b.innerHTML = `<div class="mk${dark ? ' dk' : ''}${String(T.mark).length > 2 ? ' l3' : ''}" style="--f:${T.felt}"><b>${T.mark}</b></div>
-      <div class="tx"><div class="nm">${T.name} <small>${depth}</small></div><div class="sb">${moves.split(', ').map(m => `<i>${m}</i>`).join('')}</div></div>
+      <div class="tx"><div class="nm">${T.name} <small>${depth}</small></div><div class="sb">${moves.split(', ').map(m => `<i>${m}</i>`).join('')}</div>${need}</div>
       <div class="rt">${tag}${best ? `<em>${best}%</em>` : ''}</div>`;
     b.onclick = () => {
       const host = t => window.BC_HOST && BC_HOST('lobby', t);   // the pineapple at the top of the list reacts
       if (T.soon) { sfx('nope'); host('shrug'); return; }
       if (open) { host('correct'); return spendJuice(() => startTable(T)); }
+      if (gate) { sfx('nope'); host('shake'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); return; }
       sfx('nope'); host('shake'); showPro('flop');
     };
     box.appendChild(b);
@@ -578,6 +593,12 @@ function chipStack(n, big) {
 // Push/fold data (4-8bb): the BB pays its ante out of the stack. GTOpen tourney solves (10bb+):
 // the ante is posted on top, so the BB keeps the full stack.
 const anteFromStack = sp => !!G.T.dead && /push/.test(sp.type);
+// the dealer button: a big puck on the felt right in front of the button seat (user 12-21: make the position clear)
+function dbtn(g) {
+  const x = g.hero ? 252 : g.bx + (g.x - g.bx) * 0.22 + (g.bx < 195 ? 24 : g.bx > 195 ? -24 : 34), y = g.hero ? 446 : g.by + (g.bx === 195 ? 4 : 22);
+  return `<div class="dbtn" style="left:${Math.round(x)}px;top:${Math.round(y)}px"><b>D</b></div>`;
+}
+const posTag = pos => `<em class="p-${pos}">${pos}</em>`;
 function drawTable() {
   const st = G.st, { sp } = G.q;
   const inv = Object.assign({ SB: 0.5, BB: 1 }, st.inv);
@@ -589,16 +610,16 @@ function drawTable() {
     const pos = POS[(POS.indexOf(sp.hero) + k) % 6], a = st.acts[pos];
     const amt = a && a.amt ? a.amt : !a && pos === 'SB' ? '0.5' : !a && pos === 'BB' ? '1' : '';
     if (amt) bets += `<div class="bet${a && st.last === pos ? ' in' : ''}" style="left:${g.bx}px;top:${g.by - 14}px"><div class="stk">${chipStack(a && a.kind === 'jam' ? 4 : +amt >= 2 ? 3 : 2)}</div><span class="amt">${amt}</span></div>`;
-    if (pos === 'BTN') bets += `<div class="dbtn" style="left:${g.bx + (g.bx < 195 ? 30 : g.bx > 195 ? -30 : 36)}px;top:${g.by + (g.hero ? -4 : 12)}px">D</div>`;
+    if (pos === 'BTN') bets += dbtn(g);
     const stk = sp.stk ? sp.stk[pos] || 0 : sp.st;                      // ICM spots carry every seat's stack (missing seat = 0)
     const left = +(stk - (st.inv[pos] || (pos === 'SB' ? 0.5 : pos === 'BB' ? 1 : 0)) - (anteFromStack(sp) && pos === 'BB' ? 1 : 0)).toFixed(1);
     if (g.hero) {
-      tags += `<div class="ntag me" style="left:195px;top:492px">You<em>${pos}</em><b class="stk">${left}bb</b></div>`;
+      tags += `<div class="ntag me" style="left:195px;top:492px">You${posTag(pos)}<b class="stk">${left}bb</b></div>`;
       return;
     }
     if (g.out) { tags += `<div class="chair" style="left:${g.x}px;top:${g.head}px;width:${g.S * 0.42}px"></div>`; return; }
     const ty = g.head - 46 * g.S / 400 - 40;
-    tags += `<div class="ntag${a && a.kind === 'fold' ? ' fold' : ''}" style="left:${g.x}px;top:${ty}px">${nick(g.name)}<em>${pos}</em><b class="stk">${left}bb</b></div>`;
+    tags += `<div class="ntag${a && a.kind === 'fold' ? ' fold' : ''}" style="left:${g.x}px;top:${ty}px">${nick(g.name)}${posTag(pos)}<b class="stk">${left}bb</b></div>`;
     const show = st.thinking === pos || (a && st.last === pos && a.kind !== 'fold');
     if (show) tags += `<div class="bub ${st.thinking === pos ? '' : a.kind}" style="left:${Math.min(350, Math.max(40, g.x))}px;top:${ty - 28}px">${st.thinking === pos ? '…' : a.say}</div>`;
   });
@@ -735,11 +756,11 @@ function drawFlopTable() {
   GEO.forEach((g, k) => {
     const pos = POS[(POS.indexOf(hero) + k) % 6], a = st.acts[pos], folded = a && a.kind === 'fold', live = pre ? !folded : pos === hero || pos === vil;
     if (money[pos]) bets += `<div class="bet${st.last === pos ? ' in' : ''}" style="left:${g.bx}px;top:${g.by - 14}px"><div class="stk">${chipStack(money[pos] >= 10 ? 3 : 2)}</div><span class="amt">${money[pos]}</span></div>`;
-    if (pos === 'BTN') bets += `<div class="dbtn" style="left:${g.bx + (g.bx < 195 ? 30 : g.bx > 195 ? -30 : 36)}px;top:${g.by + (g.hero ? -4 : 12)}px">D</div>`;
+    if (pos === 'BTN') bets += dbtn(g);
     const left = +((pre ? depth : sp.stack) - (money[pos] || 0)).toFixed(1);
-    if (g.hero) { tags += `<div class="ntag me" style="left:195px;top:492px">You<em>${pos}</em><b class="stk">${left}bb</b></div>`; return; }
+    if (g.hero) { tags += `<div class="ntag me" style="left:195px;top:492px">You${posTag(pos)}<b class="stk">${left}bb</b></div>`; return; }
     const ty = g.head - 46 * g.S / 400 - 40;
-    tags += `<div class="ntag${live ? '' : ' fold'}" style="left:${g.x}px;top:${ty}px">${nick(g.name)}<em>${pos}</em>${live ? `<b class="stk">${left}bb</b>` : ''}</div>`;
+    tags += `<div class="ntag${live ? '' : ' fold'}" style="left:${g.x}px;top:${ty}px">${nick(g.name)}${posTag(pos)}${live ? `<b class="stk">${left}bb</b>` : ''}</div>`;
     if (st.thinking === pos || (a && st.last === pos && !folded)) tags += `<div class="bub ${st.thinking === pos ? '' : a.kind}" style="left:${Math.min(350, Math.max(40, g.x))}px;top:${ty - 28}px">${st.thinking === pos ? '…' : a.say}</div>`;
   });
   $('#bets').innerHTML = bets; $('#tagsLayer').innerHTML = tags;
@@ -799,7 +820,8 @@ $('#next').onclick = () => {
     sfx(pass ? 'bell' : 'wah'); jingle(pass);
     { const S = Object.assign({}, store.get().stats || {}); S.runs = (S.runs || 0) + 1; S.bestRun = Math.max(S.bestRun || 0, pct); store.set({ stats: S }); }
     $('#score').textContent = pct + '%';
-    const e = $('#earned'); e.textContent = rec && was ? 'New best' : pass ? 'Great run' : 'Keep training';
+    const nxt = pct >= 100 && was < 100 && !unlocked() ? TABLES.find(t => !t.soon && prevTable(t) === G.T) : null;   // a first perfect run opens the next table
+    const e = $('#earned'); e.textContent = nxt ? '🔓 ' + nxt.name + ' open' : rec && was ? 'New best' : pass ? 'Great run' : 'Keep training';
     e.style.background = pass ? '#C9E8C9' : '#FFC9B8'; e.style.color = pass ? '#1E8C4E' : '#D3122F';
     $('#runLoss').textContent = '−' + st.runLoss.toFixed(2) + ' bb'; $('#runLoss').parentNode.classList.toggle('hidden', !!G.T.flop && !st.runLoss); $('#runBest').textContent = Math.max(was, pct) + '%';
     $('#result').classList.add('hidden'); $('#runEnd').classList.remove('hidden'); const top = rec && was, low = pct < 50, two = (id, ab, a, b) => { reactRv(id, ab, a); later(1500, () => REACT[id].then(r => r && !$('#runEnd').classList.contains('hidden') && fire(r, b))); };

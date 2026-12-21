@@ -33,7 +33,6 @@
   }
   // what a hand is on this flop (0 strong .. 4 nothing); preflop: a rough family
   const FLOP_T = ['Two pair or better', 'Top pair or overpair', 'Weaker pair', 'Draw', 'Nothing'];
-  const PRE_T = ['Pairs', 'Two big cards', 'Ace-small', 'Suited', 'Other'];
   function flopType(a, b, bd) {
     const cat = Math.floor(score([a, b, ...bd]) / 1e6), br = bd.map(c => c >> 2), top = Math.max(...br);
     const catB = br[0] === br[1] && br[1] === br[2] ? 3 : br[0] === br[1] || br[1] === br[2] || br[0] === br[2] ? 1 : 0;
@@ -69,24 +68,6 @@
     else HANDS.forEach((h, i) => { const x = w[i] * COMBOS(h); t[preType(h)] += x; all += x; });
     return t.map(x => all ? x / all * 100 : 0);
   }
-  // range vs range equity by sampling (fixed seed so the number doesn't flicker between redraws)
-  function equity(wa, wb) {
-    const bd = L.k >= L.pre ? L.bd : [], A = combos(wa, bd), B = combos(wb, bd);
-    if (!A.length || !B.length) return null;
-    const cum = X => { let s = 0; return X.map(c => s += c[2]); }, ca = cum(A), cb = cum(B);
-    let seed = 0x9E3779B9; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };   // mulberry32
-    const pick = (X, cx) => { const v = rnd() * cx[cx.length - 1]; let lo = 0, hi = cx.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cx[m] < v) lo = m + 1; else hi = m; } return X[lo]; };
-    let win = 0, n = 0;
-    for (let it = 0; it < 16000 && n < 6000; it++) {
-      const a = pick(A, ca), b = pick(B, cb); if (a[0] === b[0] || a[0] === b[1] || a[1] === b[0] || a[1] === b[1]) continue;
-      const used = new Set([...bd, a[0], a[1], b[0], b[1]]), run = bd.slice();
-      while (run.length < 5) { const c = Math.floor(rnd() * 52); if (!used.has(c)) { used.add(c); run.push(c); } }
-      const sa = score([a[0], a[1], ...run]), sb = score([b[0], b[1], ...run]);
-      win += sa > sb ? 1 : sa === sb ? 0.5 : 0; n++;
-    }
-    return n ? win / n * 100 : null;
-  }
-
   // ---------- the line ----------
   // the preflop spot where `hero` acts after exactly the non-fold actions `nf` (e.g. ['BTN:Raise 2.5'])
   const findPre = (cash, st, hero, nf) => cash.find(s => s.st === st && s.hero === hero && s.line.filter(x => !/:Fold$/.test(x)).join('|') === nf.join('|'));
@@ -128,61 +109,51 @@
       return `<div class="${h === L.mark ? 'mk' : ''}" style="--o:${v ? Math.max(0.18, v) : 0.06};--bg:${bg}"><b>${h}</b></div>`;
     }).join('')}</div>`;
   }
-  function stats() {
-    const key = L.spot + '|' + L.board + '|' + L.me + '|' + L.hist.map(h => h.who + ' ' + h.a).join('/');
-    if (L.cache && L.cache.key === key) return L.cache;
-    const o = other();
-    return L.cache = { key, tm: types(L.w[L.me]), to: types(L.w[o]), eq: equity(L.w[L.me], L.w[o]) };
-  }
-  function players() {
-    const o = other(), S = stats();
-    $('#lbPo .t').innerHTML = `<b>${ON(o)} · ${o}</b><span>${pctOf(L.w[o]).toFixed(0)}% of all hands</span>`;
-    $('#lbPm .t').innerHTML = `<b>You · ${L.me}</b><span>${pctOf(L.w[L.me]).toFixed(0)}% of all hands</span>`;
-    if (L.oppName !== OPP[o]) { L.oppName = OPP[o]; if (L.oppR) L.oppR.cleanup(); L.oppR = null; const cv = $('#lbCvO'); window.makeRive && makeRive(cv, OPP[o]).then(r => { if (L && L.oppName === OPP[o]) { L.oppR = r; r && stand(r); } else r && r.cleanup(); }); }
-    return S;
-  }
+  // simple layout (user 12-21 "too cluttered"): spot line, move line with the board, one big grid with two tabs, one sentence, the move buttons
+  const title = () => `${L.sp.opener} vs ${L.sp.opener === L.sp.oop ? L.sp.ip : L.sp.oop} · ${L.st}bb${L.kind === '3bp' ? ' · 3-bet pot' : ''}`;
+  const short = a => a.replace(/^Raise /, '').replace(/^Call.*/, 'call').replace(/^Check$/, 'check');
   function draw() {
-    const step = L.steps[L.k], o = other(), S = players(), flop = L.k >= L.pre, T = flop ? FLOP_T : PRE_T;
-    const parts = L.hist.map(x => `<span class="${x.k}">${x.who} ${x.a}</span>`);
-    if (flop) parts.splice(L.pre, 0, `<span class="flop">Flop</span>`);
-    const eq = S.eq == null ? '' : `<div class="lbEq"><i style="width:${100 - S.eq}%"></i><span>${ON(o)} ${Math.round(100 - S.eq)}%</span><em>equity</em><span>You ${Math.round(S.eq)}%</span></div>`;
-    const bars = `<div class="lbTypes">${T.map((t, j) => `<div class="lbTy"><span class="l"><em>${S.to[j].toFixed(0)}%</em><i style="width:${S.to[j]}%"></i></span><b>${t}</b><span class="r"><i style="width:${S.tm[j]}%"></i><em>${S.tm[j].toFixed(0)}%</em></span></div>`).join('')}</div>`;
+    const step = L.steps[L.k], o = other(), flop = L.k >= L.pre, view = L.view || (step ? step.who : L.me);
     const col = step ? colors(step.acts) : [];
-    const legend = step ? `<div class="lbLeg">${step.who === L.me ? 'Your' : ON(step.who) + "'s"} grid shows what each hand does: ${step.acts.map((a, k) => `<span style="--c:${col[k]}">${a}</span>`).join('')}</div>` : '';
-    const grids = `<div class="lbPair${L.zoom ? ' zoom' : ''}">${[o, L.me].filter(p => !L.zoom || p === L.zoom).map(p => `<div><div class="lbH">${nm(p)} · ${p}</div>${grid(p, step)}</div>`).join('')}</div>${legend}`;
+    const parts = L.hist.map(x => `<span class="${x.k}">${x.who} ${short(x.a)}</span>`);
+    if (flop) parts.splice(L.pre, 0, `<button class="lbFlop" id="lbNew" aria-label="New flop">${L.board.match(/../g).map(card).join('')}<u>↻</u></button>`);
+    else parts.push('<span class="flop">Flop</span>');
+    const tab = p => `<button data-p="${p}" class="${p === view ? 'on' : ''}${p === L.me ? ' me' : ''}">${p === L.me ? 'You' : ON(p)} · ${p}<small>${pctOf(L.w[p]).toFixed(0)}% of hands</small></button>`;
     const acts = step ? step.acts.map((a, k) => {
       const ok = step.fixed != null ? k === step.fixed : true;
-      return `<button class="act${ok && step.fixed != null ? ' go' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} style="background:${col[k]}66">${a}<small>${share(L.w[step.who], step.mix, k).toFixed(0)}% of hands</small></button>`;
+      return `<button class="act${ok && step.fixed != null ? ' go' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} style="background:${col[k]}${step.who === view ? '' : '66'}">${a}<small>${share(L.w[step.who], step.mix, k).toFixed(0)}%</small></button>`;
     }).join('') : '';
-    $('#lbTop').innerHTML = `<button class="lbSpot" id="lbSpotB">${L.st}bb · ${L.kind === 'srp' ? 'Raised pot' : '3-bet pot'} · ${L.sp.opener} vs ${L.sp.opener === L.sp.oop ? L.sp.ip : L.sp.oop}<span>${L.edit ? 'Done ▴' : 'Change ▾'}</span></button>
-      ${L.edit ? setup() : ''}
-      <div class="lbLine">${parts.join('<em>›</em>') || '<span>Start</span>'}</div>
-      ${flop ? `<div class="lbBoard">${L.board.match(/../g).map(card).join('')}<button id="lbNew">New flop</button></div>` : `<div class="lbBoard dim">Preflop · flop ${pretty(L.board)} comes next</div>`}`;
-    // simple by default (user 12-17 "too complex"): both grids, one line, the next move, Back. Equity, hand-type bars and extra buttons sit under More.
-    $('#lbMain').innerHTML = `<div class="lbSay">${L.hist.length ? L.say || '' : `Nobody has acted yet, so both players could still hold any hand. Tap the lit button to keep only the hands that ${step.acts[step.fixed].split(' ')[0].toLowerCase()}.`}</div>
-      ${grids}
-      <div class="lbWho">${step ? `<b>${step.who === L.me ? 'Your' : ON(step.who) + "'s"}</b> turn (${step.who}) · ${step.street}` : 'End of the line: Back, or a new flop'}</div>
-      <div class="tActs lbActs">${acts}</div>
-      <div class="lbRow end"><button id="lbBack" ${L.hist.length ? '' : 'disabled'}>◀ Back</button><button id="lbMore">${L.more ? 'Less ▴' : 'More ▾'}</button></div>
-      ${L.more ? `${eq}${bars}<div class="lbRow end"><button id="lbSwap">Swap seats</button><button id="lbReset">↺ Flop again</button></div>` : ''}`;
-    $('#lbSpotB').onclick = () => { sfx('tap'); L.edit = !L.edit; draw(); };
+    $('#lbTop').innerHTML = `<button class="lbSpot" id="lbSpotB">${title()}<span>${L.edit ? 'Close ▴' : 'Change ▾'}</span></button>${L.edit ? setup() : ''}`;
+    $('#lbMain').innerHTML = `<div class="lbLine"><button id="lbBack" aria-label="Back" ${L.hist.length ? '' : 'disabled'}>◀</button>${parts.join('<em>›</em>')}</div>
+      <div class="lbTabs">${tab(o)}${tab(L.me)}</div>
+      <div class="lbOne">${grid(view, step && step.who === view ? step : null)}</div>
+      <div class="lbSay">${L.say || ''}</div>
+      <div class="lbWho">${step ? `${step.who === L.me ? 'Your' : ON(step.who) + "'s"} move (${step.who})` : 'End of the line: ◀ to go back, or tap the flop for a new one'}</div>
+      <div class="tActs lbActs">${acts}</div>`;
+    $('#lbSpotB').onclick = () => { sfx('tap'); L.edit = !L.edit; if (L.edit) { L.pst = L.st; L.pk = L.kind; } draw(); };
     if (L.edit) bindSetup();
-    $('#lbMore').onclick = () => { sfx('tap'); L.more = !L.more; draw(); };
-    $$('#lab .lbG').forEach(g => g.onclick = () => { sfx('tap'); L.zoom = L.zoom ? null : g.dataset.p; draw(); });
+    $$('#lab .lbTabs button').forEach(b => b.onclick = () => { sfx('tap'); L.view = b.dataset.p; draw(); });
     $$('#lab .lbActs .act').forEach(b => b.onclick = () => act(+b.dataset.k));
-    $('#lbBack').onclick = () => { sfx('tap'); const h = L.hist.pop(); if (h) { L.w = h.w; L.k = h.kk; L.steps = h.steps; L.say = h.say; draw(); } };
-    if (L.more) $('#lbSwap').onclick = () => { sfx('tap'); L.me = o; L.cache = null; L.say = `Now you are ${L.me}. ${ON(o)} plays ${o}.`; draw(); };
-    if (L.more) $('#lbReset').onclick = () => { sfx('tap'); load(L.spot, L.board); };
-    const nb = $('#lbNew'); if (nb) nb.onclick = () => pay(() => { sfx('flip'); load(L.spot); if (L.oppR) fire(L.oppR, 'lean'); if (L.meR) setTimeout(() => L && L.meR && fire(L.meR, 'tilt'), 240); });   // both look at the new cards
+    $('#lbBack').onclick = () => { sfx('tap'); const h = L.hist.pop(); if (h) { L.w = h.w; L.k = h.kk; L.steps = h.steps; L.say = h.say; L.view = null; draw(); } };
+    const nb = $('#lbNew'); if (nb) nb.onclick = () => pay(() => { sfx('flip'); load(L.spot); });
   }
-  // spot picker: a handful of common spots instead of dropdowns (user 12-17 "too complex")
-  const PICKS = [['100bb_BTN_BB_srp', 'BTN opens, BB calls'], ['100bb_CO_BB_srp', 'CO opens, BB calls'], ['100bb_SB_BB_srp', 'SB opens, BB calls'], ['100bb_UTG_BTN_srp', 'UTG opens, BTN calls'],
-    ['100bb_BTN_BB_3bp', 'BB 3-bets the BTN'], ['100bb_CO_BTN_3bp', 'BTN 3-bets the CO'], ['40bb_BTN_BB_srp', '40bb: BTN vs BB'], ['20bb_BTN_BB_srp', '20bb: BTN vs BB']];
-  const setup = () => `<div class="lbSet">${PICKS.filter(([k]) => L.idx[k]).map(([k, t]) => `<button data-s="${k}" class="${k === L.spot ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  const bindSetup = () => $$('#lab .lbSet button').forEach(b => b.onclick = () => {
-    if (b.dataset.s === L.spot) { L.edit = false; return draw(); }
-    pay(() => { const k = b.dataset.s; L.edit = false; L.st = L.idx[k].st; L.kind = /3bp$/.test(k) ? '3bp' : 'srp'; load(k); });
-  });
+  // spot picker: two plain questions (stack, kind of pot), then who plays (user 12-21: the old list mixed stacks, pots and seats)
+  const POTS = { srp: ['Open + call', 'one raise, one call'], '3bp': ['3-bet pot', 'a raise and a re-raise'] };
+  const setup = () => {
+    const stacks = [...new Set(Object.values(L.idx).map(v => v.st))].sort((x, y) => y - x);
+    const keys = Object.keys(L.idx).filter(k => L.idx[k].st === L.pst && k.endsWith('_' + L.pk));
+    const lab = k => { const [, a, b] = k.split('_'); return L.pk === '3bp' ? `${a} opens · ${b} 3-bets` : `${a} opens · ${b} calls`; };
+    return `<div class="lbSheet"><b>Stack</b><div class="lbChips">${stacks.map(x => `<button data-st="${x}" class="${x === L.pst ? 'on' : ''}">${x}bb</button>`).join('')}</div>
+      <b>Pot</b><div class="lbChips">${Object.entries(POTS).map(([k, v]) => `<button data-pk="${k}" class="${k === L.pk ? 'on' : ''}">${v[0]}<small>${v[1]}</small></button>`).join('')}</div>
+      <b>Who plays</b><div class="lbSet">${keys.map(k => `<button data-s="${k}" class="${k === L.spot ? 'on' : ''}">${lab(k)}</button>`).join('') || '<p class="fqSub">None yet.</p>'}</div></div>`;
+  };
+  const bindSetup = () => {
+    $$('#lab .lbChips button').forEach(b => b.onclick = () => { sfx('tap'); if (b.dataset.st) L.pst = +b.dataset.st; else L.pk = b.dataset.pk; draw(); });
+    $$('#lab .lbSet button').forEach(b => b.onclick = () => {
+      if (b.dataset.s === L.spot) { L.edit = false; return draw(); }
+      pay(() => { const k = b.dataset.s; L.edit = false; L.st = L.idx[k].st; L.kind = /3bp$/.test(k) ? '3bp' : 'srp'; load(k); });
+    });
+  };
   // the first visit is free; after that every spot you open costs 1 Juice (the one you walk in with too). Pro = unlimited (user 12-17)
   const pay = f => L.free || isPro() ? f() : spendJuice(f);
 
@@ -201,8 +172,8 @@
     else if (step.nk) { const nx = nextNode(step.nk, a); L.steps[L.k] = nx ? flopStep(nx) : null; }
     if (L.k === L.pre) { const bc = new Set(L.board.match(/../g)); [L.sp.oop, L.sp.ip].forEach(p => { L.w[p] = L.w[p].map((v, i) => { const h = HANDS[i]; if (!v) return 0; let ok = 0, all = 0; for (const x of SU) for (const y of SU) { if (h.length === 2 ? x >= y : h[2] === 's' ? x !== y : x === y) continue; all++; if (!bc.has(h[0] + x) && !bc.has(h[1] + y)) ok++; } return v * ok / (all || 1); }); }); }
     // plain-language line: how much of the range took this action, and how its make-up changed
-    let say = `${verb(step.who, a)}: ${sh.toFixed(0)}% of the hands ${step.who === L.me ? 'you' : 'they'} had do this. ${nm(step.who)} now ${step.who === L.me ? 'hold' : 'holds'} ${pctOf(L.w[step.who]).toFixed(0)}% of all hands.`;
-    if (kind === 'fold') say = `${verb(step.who, a)}: these ${sh.toFixed(0)}% are the hands that give up here.`;
+    let say = `${verb(step.who, a)}: ${sh.toFixed(0)}% of ${step.who === L.me ? 'your' : 'their'} hands.`;   // one short sentence (user 12-21)
+    if (kind === 'fold') say = `${verb(step.who, a)}: ${sh.toFixed(0)}% of hands give up here.`;
     else if (before) {
       const after = types(L.w[step.who]), d = after.map((x, j) => x - before[j]);
       const up = d.indexOf(Math.max(...d)), dn = d.indexOf(Math.min(...d));
@@ -211,14 +182,12 @@
       if (d[up] > 3 || d[dn] < -3) say += '.';
     }
     L.say = say[0].toUpperCase() + say.slice(1);
-    if (!quiet) {
-      const r = step.who === L.me ? L.meR : L.oppR; if (r) fire(r, kind === 'fold' ? 'fold' : kind === 'raise' ? 'raise' : 'nod'); const w = step.who === L.me ? L.oppR : L.meR; if (w) setTimeout(() => L && fire(w, kind === 'raise' ? ['sus', 'nervous', 'lookL'][L.k % 3] : kind === 'fold' ? 'smug' : 'lookL'), 420);   // whoever moves shows it; a call or check is a nod
-      draw();
-    }
+    L.view = null;   // the grid follows whoever moves next
+    if (!quiet) draw();
   }
   function pick(st, kind) {
     const list = Object.keys(L.idx).filter(k => L.idx[k].st === st && k.endsWith('_' + kind));
-    L.st = st; L.kind = kind; L.list = list;
+    L.st = L.pst = st; L.kind = L.pk = kind; L.list = list;
     if (!list.length) { L.spot = null; $('#lbTop').innerHTML = setup(); $('#lbMain').innerHTML = '<p class="fqSub">No spots here yet.</p>'; bindSetup(); return; }
     load(list.includes(L.spot) ? L.spot : list.find(k => /_BTN_BB_/.test(k)) || list[0]);
   }
@@ -240,9 +209,9 @@
     while (L.k < Math.min(upto, L.pre) && L.steps[L.k]) act(L.steps[L.k].fixed, true);
     (ctx && ctx.flop || []).forEach(lab => { const s = L.steps[L.k]; const k = s ? s.acts.indexOf(lab) : -1; if (k >= 0) act(k, true); });
     const pv = { Raise: ['opens', 'open'], Call: ['calls', 'call'], '3-bet': ['3-bets', '3-bet'] };
-    const pre = L.hist.slice(0, L.pre).map(x => { const v = pv[x.a.split(' ')[0]] || [x.a, x.a]; return x.who === L.me ? `you (${x.who}) ${v[1]} with ${x.sh.toFixed(0)}% of your hands` : `${ON(x.who)} (${x.who}) ${v[0]} with ${x.sh.toFixed(0)}% of hands`; });
-    if (ctx) L.say = `Your spot: ${L.me} with ${ctx.mark}. Its square is outlined. The colours on your grid show what the solver does with each hand.`;
-    else L.say = `Preflop: ${pre.join(', then ')}. Bright squares are the hands each player can still hold. Tap a move below to play on.`;
+    const pre = L.hist.slice(0, L.pre).map(x => { const v = pv[x.a.split(' ')[0]] || [x.a, x.a]; return x.who === L.me ? `you ${v[1]} ${x.sh.toFixed(0)}%` : `${x.who} ${v[0]} ${x.sh.toFixed(0)}%`; });
+    if (ctx) L.say = `You are ${L.me} with ${ctx.mark} (outlined on your grid).`;
+    else L.say = `${pre.join(', then ')}. Bright squares = hands still possible.`;
     draw();
   }
   function open(from = 'home', ctx) {
@@ -255,10 +224,8 @@
     window.BC_STORY && BC_STORY.clearPlace();
     $('#plTitle').textContent = 'Range Lab';
     $('#plBody').innerHTML = `<div id="lab"><div id="lbTop"><p class="fqSub">Loading…</p></div>
-      <div class="lbPl"><div class="lbP" id="lbPo"><canvas id="lbCvO"></canvas><div class="t"></div></div><div class="lbP me" id="lbPm"><div class="t"></div><canvas id="lbCvM"></canvas></div></div>
       <div id="lbMain"></div></div>`;
-    L = Object.assign(L || {}, { oppName: null, oppR: null, edit: false });
-    L.meR = null; window.makeRive && makeRive($('#lbCvM'), 'F_Hero', 'State Machine 1', true).then(r => { if (L) L.meR = r; });
+    L = Object.assign(L || {}, { edit: false, view: null });
     L.idx = await loadData('flop/index');
     if (ctx) { L.st = L.idx[ctx.spot].st; L.kind = L.idx[ctx.spot] && /3bp$/.test(ctx.spot) ? '3bp' : 'srp'; return load(ctx.spot, ctx.board, ctx); }
     pick(L.st || 100, L.kind || 'srp');
@@ -278,7 +245,5 @@
     const nk = q.nk, flop = nk === 'root' ? [] : nk === 'Check' ? ['Check'] : ['Check', nk.split('/')[1]];
     return { spot: q.sp.spot, board: q.b, upto: 9, flop, me: q.s.hero, mark: q.h };
   }
-  // the two portraits stop drawing while the Lab is not on screen
-  new MutationObserver(() => { if (!L) return; const on = !$('#place').classList.contains('hidden'); [L.oppR, L.meR].forEach(r => { try { r && (on ? r.play() : r.pause()); } catch (e) {} }); }).observe($('#place'), { attributes: true, attributeFilter: ['class'] });
   window.BC_LAB = { open, forPre, forFlop };
 })();
