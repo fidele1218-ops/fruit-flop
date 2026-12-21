@@ -948,10 +948,12 @@
     // hero: stands mid-sidewalk, walks while the street scrolls or toward a door
     const moving = Math.abs(SV.vel) > 0.5 || SV.drag, w = SV.walk;
     // the fruit hero (Rive F_Hero) is its own canvas under the text layer; the stick figure is the fallback when Rive is missing
-    const fruit = (t, walk) => { walk = !!walk; if (walk !== SV.heroWalk && SV.heroR) { SV.heroWalk = walk; fire(SV.heroR, walk ? 'walk' : 'reset'); }   // the step cycle is in the Rive file (Walk)
+    const fruit = (t, walk, w) => { walk = !!walk; if (walk !== SV.heroWalk && SV.heroR) { SV.heroWalk = walk; fire(SV.heroR, walk ? 'walk' : 'reset'); }   // the step cycle is in the Rive file (Walk)
+      if (w && w.dx) { const a = Math.min(1, t / .62), e = a * a * (3 - 2 * a), b = Math.max(0, (t - .62) / .38);   // to a casino door: across the carpet to it, then in through it (smaller, fading into the light)
+        SV.hero.style.transform = `translate(${(w.dx * e).toFixed(1)}px,${(-22 * e - 8 * b).toFixed(1)}px) scale(${(lerp(1, .74, e) * lerp(1, .8, b)).toFixed(3)})`; SV.hero.style.opacity = 1 - Math.max(0, (b - .35) / .5); return; }
       SV.hero.style.transform = `translateY(${lerp(560, 520, t) - 560}px) scale(${lerp(1, 78 / 110, t)})`;
       SV.hero.style.opacity = vil ? 1 : 1 - t; };
-    if (w) { const t = Math.min(1, (T - w.t0) / 0.7); SV.hero ? fruit(t, 1) : hero(195 - 50, lerp(560, 520, t), lerp(110, 78, t), { walk: T * 10, face: 'spark', me: 1 }); ctx.fillStyle = `rgba(0,0,0,${t * 0.8})`; if (t > .6) ctx.fillRect(0, 0, W, H); if (t >= 1 && !w.done) { w.done = 1; w.cb(); } }
+    if (w) { const t = Math.min(1, (T - w.t0) / (w.dur || 0.7)); if (w.dx && SV.hero) { fruit(t, 1, w); if (t > .82) { ctx.fillStyle = `rgba(0,0,0,${((t - .82) / .18 * .85).toFixed(2)})`; ctx.fillRect(0, 0, W, H); } if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } else { SV.hero ? fruit(t, 1) : hero(195 - 50, lerp(560, 520, t), lerp(110, 78, t), { walk: T * 10, face: 'spark', me: 1 }); ctx.fillStyle = `rgba(0,0,0,${t * 0.8})`; if (t > .6) ctx.fillRect(0, 0, W, H); if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } }
     else SV.hero ? fruit(0, moving) : hero(195 - 50, 560, 110, { walk: moving ? T * 8 : 0, face: 'calm', me: 1 });
     if (M.snow) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath();   // flakes drift down
       for (let i = 0; i < 64; i++) { const r = 1.4 + (i % 4) * .55, y = (i * 137 + T * (34 + (i % 5) * 9)) % H, x = (((i * 71 + Math.sin(T * .9 + i) * 14 - SV.cam * .2) % W) + W) % W; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } ctx.fill(); }
@@ -964,9 +966,11 @@
     { name: 'Gallery', ri: 'museum', ic: '🖼', go: () => openPlace('museum') },
     { name: 'Range Lab', short: 'Lab', ic: '🧪', go: () => window.BC_LAB && BC_LAB.open() }
   ];
-  function enterPlace(i) {
+  function enterPlace(i, door) {
     if (SV.walk) return; sfx('tap'); buzz(10);
-    SV.walk = { t0: T, cb: () => { SV.walk = null; PLACES[i].go(); } };
+    if (PLACES[i].ri === 'casino') { door = door || store.get().gym || 'cash'; store.set({ gym: door }); }   // the casino has two doors (Cash, Tourney): the peach walks to the one you tapped (or used last) and goes in
+    SV.walk = { t0: T, dx: door && window.BC_VILLAGE && SV.hero ? (door === 'tourney' ? 90 : -90) : 0, dur: door ? 1.25 : 0, cb: () => { SV.walk = null; PLACES[i].go(); } };
+    if (SV.walk.dx) { setTimeout(() => { BC_VILLAGE.gate(door); sfx('flip'); }, 380); }
     if (SV.heroR && !SV.hero) window.fire && fire(SV.heroR, 'correct');
   }
   function paintDots() { $$('#streetNav button').forEach((b, k) => { b.classList.toggle('on', k === SV.idx); if (b.sel) b.sel.value = k === SV.idx; }); }
@@ -988,8 +992,7 @@
     cv.onpointerup = e => {
       const d = SV.drag; SV.drag = null; if (!d) return;
       const dx = sx(e) - d.x, y = e.clientY * H / cv.getBoundingClientRect().height;
-      if (d.moved < 8) { if (y > 190 && y < 700) { const x = sx(e); if (PLACES[SV.idx].ri === 'casino' && y > 490 && y < 660 && (x < 160 || x > 230)) store.set({ gym: x < 160 ? 'cash' : 'tourney' });   /* the casino has two doors: each opens its own list */
-        enterPlace(SV.idx); } return; }
+      if (d.moved < 8) { if (y > 190 && y < 700) { const x = sx(e); enterPlace(SV.idx, PLACES[SV.idx].ri === 'casino' && y > 480 && (x < 165 || x > 225) ? (x < 165 ? 'cash' : 'tourney') : undefined); }   /* the casino has two doors: each opens its own list */ return; }
       const from = SV.idx; SV.idx = Math.max(0, Math.min(PLACES.length - 1, Math.abs(dx) > 40 ? from + (dx < 0 ? 1 : -1) : Math.round(SV.cam / W)));
       if (SV.idx !== from) sfx('flip'); paintDots();
     };

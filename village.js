@@ -5,7 +5,7 @@
   const css = document.createElement('style');
   css.textContent = `#village{position:absolute;inset:0;overflow:hidden;pointer-events:none;--win:#BFD9E8;--glow:0}#village.dark{--win:#FFDC8C;--glow:1}#village .tr{position:absolute;left:0;top:0;height:844px;will-change:transform}
 #village .pl{position:absolute;top:0;width:390px;height:844px}#village svg{position:absolute;inset:0;width:390px;height:844px;overflow:visible}#village .wl{transition:filter .6s}#village.dark .wl{filter:brightness(.8) saturate(.92)}#village .lt{fill:var(--win);transition:fill .6s}#village .cone{opacity:var(--glow)}
-#village text{font-family:'Space Grotesk',system-ui;font-weight:800;text-anchor:middle}#village .nC{fill:#CFF8FF;filter:drop-shadow(0 0 6px #7CF0FF) drop-shadow(0 0 12px #7CF0FF)}#village .nG{fill:#D8FFE2;filter:drop-shadow(0 0 5px #3DDC84) drop-shadow(0 0 10px #3DDC84)}#village .nY{fill:#FFF3C4;filter:drop-shadow(0 0 5px #FFB020) drop-shadow(0 0 10px #FFB020)}#village .nR{fill:#FFE08A;filter:drop-shadow(0 0 7px #FF5A36) drop-shadow(0 0 14px #FF5A36)}
+#village text{font-family:'Space Grotesk',system-ui;font-weight:800;text-anchor:middle}#village .nC{fill:#CFF8FF;filter:drop-shadow(0 0 6px #7CF0FF) drop-shadow(0 0 12px #7CF0FF)}#village .lf{transition:transform .32s cubic-bezier(.4,0,.6,1)}#village .gt.open .lf{transform:scaleX(.14)}#village .nG{fill:#D8FFE2;filter:drop-shadow(0 0 5px #3DDC84) drop-shadow(0 0 10px #3DDC84)}#village .nY{fill:#FFF3C4;filter:drop-shadow(0 0 5px #FFB020) drop-shadow(0 0 10px #FFB020)}#village .nR{fill:#FFE08A;filter:drop-shadow(0 0 7px #FF5A36) drop-shadow(0 0 14px #FF5A36)}
 #village .wn{position:absolute;box-sizing:border-box;overflow:hidden;border:4px solid ${K};background:var(--win);transition:background .6s}#village .wn canvas{position:absolute}#village .blb{animation:vB 1.2s steps(1) infinite}#village .blb.o{animation-delay:-.6s}@keyframes vB{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#village .blb{animation:none}}`;
   document.head.appendChild(css);
@@ -22,9 +22,11 @@
   const door = (x, w, y, f, arch = 1) => p(arch ? `M${x},640 V${y + w / 2} A${w / 2},${w / 2} 0 0 1 ${x + w},${y + w / 2} V640 Z` : `M${x},640 V${y} H${x + w} V640 Z`, f);
 
   // a casino doorway: brass arch, double door in the room's colour, lit fanlight, brass handles
-  const gate = (x, f, d) => p(`M${x - 50},640 V584 A50,50 0 0 1 ${x + 50},584 V640 Z`, '#E0A93A') + p(`M${x - 41},640 V584 A41,41 0 0 1 ${x + 41},584 V640 Z`, f, 3) +
+  const gate = (x, f, d, k) => p(`M${x - 50},640 V584 A50,50 0 0 1 ${x + 50},584 V640 Z`, '#E0A93A') + p(`M${x - 41},640 V584 A41,41 0 0 1 ${x + 41},584 V640 Z`, f, 3) +
     `<path class="lt" d="M${x - 32},584 A32,32 0 0 1 ${x + 32},584 Z" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>` + p(`M${x},552 V584 M${x - 22},561 L${x},584 L${x + 22},561`, 'none', 2.5) +
-    p(`M${x - 41},584 H${x + 41} M${x},584 V640`, 'none', 3) + r(x - 33, 592, 26, 40, d, 5, 2.5) + r(x + 7, 592, 26, 40, d, 5, 2.5) + c(x - 5, 614, 3.2, '#FFE08A', 2) + c(x + 5, 614, 3.2, '#FFE08A', 2);
+    `<rect x="${x - 41}" y="584" width="82" height="56" fill="#FFE9A8"/><g class="gt" data-k="${k}">` +   // behind the leaves: the lit doorway
+    `<g class="lf" style="transform-origin:${x - 41}px 612px">` + r(x - 41, 584, 41, 56, f, 0, 3) + r(x - 33, 592, 26, 40, d, 5, 2.5) + c(x - 5, 614, 3.2, '#FFE08A', 2) + '</g>' +
+    `<g class="lf" style="transform-origin:${x + 41}px 612px">` + r(x, 584, 41, 56, f, 0, 3) + r(x + 7, 592, 26, 40, d, 5, 2.5) + c(x + 5, 614, 3.2, '#FFE08A', 2) + '</g></g>' + p(`M${x - 41},584 H${x + 41}`, 'none', 3);
 
   const ART = {
     // Academy: half a watermelon for a roof
@@ -36,7 +38,7 @@
       r(44, 234, 302, 406, '#FBC02D', 34) + `<rect x="44" y="234" width="302" height="406" rx="34" fill="url(#vPine)"/>` + sg(r(70, 256, 250, 80, K, 14) + [...Array(12)].map((_, i) => `<g class="blb ${i % 2 ? 'o' : ''}"><circle cx="${85 + i * 20}" cy="266" r="3.4" fill="#FFE08A"/><circle cx="${85 + i * 20}" cy="326" r="3.4" fill="#FFE08A"/></g>`).join('') +
       t('CASINO', 195, 314, 50, '', 'nR') +
       r(52, 498, 106, 30, K, 10, 3) + `<circle cx="70" cy="513" r="7" fill="#3DDC84" stroke="#FFFDF8" stroke-width="2" stroke-dasharray="3 2.5"/>` + t('CASH', 112, 520, 19, '', 'nG') +
-      r(232, 498, 106, 30, K, 10, 3) + `<path d="M243,505 h12 v5 a6,6 0 0 1 -12,0 Z M247,516 h4 v4 h-4 Z M244,520 h10" fill="#FFD04A" stroke="#FFD04A" stroke-width="1.5" stroke-linejoin="round"/>` + t('TOURNEY', 296, 519, 15.5, '', 'nY')) + gate(105, '#2F8F5B', '#1F6B42') + gate(285, '#C8323A', '#96212B') +
+      r(232, 498, 106, 30, K, 10, 3) + `<path d="M243,505 h12 v5 a6,6 0 0 1 -12,0 Z M247,516 h4 v4 h-4 Z M244,520 h10" fill="#FFD04A" stroke="#FFD04A" stroke-width="1.5" stroke-linejoin="round"/>` + t('TOURNEY', 296, 519, 15.5, '', 'nY')) + gate(105, '#2F8F5B', '#1F6B42', 'cash') + gate(285, '#C8323A', '#96212B', 'tourney') +
       c(195, 522, 17, '#E0A93A') + c(195, 522, 11.5, '#FFFDF8', 2.5) + t('♠', 195, 529, 18) +   // a brass medallion between the two doors
       `<path d="M50,641 H340 L318,700 H72 Z" fill="#E5304C"/><path d="M62,641 L82,700 M328,641 L308,700" fill="none" stroke="#FFD04A" stroke-width="3"/>`,
     // The Bar: a bunch of grapes
@@ -82,6 +84,7 @@
       HOME.forEach((_, i) => show(i, Math.abs(i * W - cam) < W - 2));
       const k = Math.round(cam / W); if (Math.abs(k * W - cam) < 6 && k !== at && L[k]) { at = k; (L[k].r || []).forEach(q => q.then(v => v && at === k && fire(v, 'wave'))); }   // they wave when you arrive
     },
-    pause() { HOME.forEach((_, i) => show(i, false)); }
+    pause() { HOME.forEach((_, i) => show(i, false)); },
+    gate(k) { const g = box.querySelector(`.gt[data-k="${k}"]`); if (!g) return; g.classList.add('open'); setTimeout(() => g.classList.remove('open'), 2200); }   // a casino door swings open, and shuts again behind you
   };
 })();
