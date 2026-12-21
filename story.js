@@ -24,63 +24,8 @@
   }
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  // the hero: yellow-headed stick figure (same as the casino intro)
-  function hero(x, y, s, o = {}) {
-    const k = s / 66, ph = o.walk || 0, slump = o.slump || 0;
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    const hx = 27 + slump * 6, hy = 11 + slump * 6;
-    const sw = Math.sin(ph) * 9, wr = {};
-    if (wr.cape) poly([[22, 22], [32, 22], [42, 52 + Math.sin(T * 4) * 2], [12, 52 + Math.sin(T * 4 + 1) * 2]], RED, 2);
-    line([[27, 40], [27 + sw, 61]], 3); line([[27, 40], [27 - sw, 61]], 3);           // legs
-    line([[27, 20 + slump * 4], [27, 40]], 3);                                             // body
-    if (o.hold) { line([[27, 27], [40, 31], [46, 26]], 3); line([[27, 27], [38, 34], [46, 30]], 3); }
-    else if (o.cheer) { line([[27, 26], [14, 10]], 3); line([[27, 26], [40, 10]], 3); }
-    else { line([[27, 26], [18 + slump * 3, 38 + slump * 4]], 3); line([[27, 26], [36 - slump * 3, 38 + slump * 4]], 3); }
-    circ(hx, hy, 8.5, GOLD);
-    // face
-    const f = o.face || 'calm';
-    if (f === 'sad') { line([[hx - 1, hy - 1], [hx + 1, hy - 1.5]], 1.6, INK); line([[hx + 3, hy - 1.5], [hx + 5, hy - 1]], 1.6, INK); line([[hx, hy + 4.5], [hx + 2, hy + 3], [hx + 4, hy + 4.5]], 1.6, INK); }
-    else if (f === 'wow') { circ(hx + 1, hy - 1, 1.6, INK, 0); circ(hx + 5, hy - 1, 1.6, INK, 0); circ(hx + 3, hy + 4, 2, INK, 0); }
-    else if (f === 'spark') { star(hx + 1, hy - 1, 2.4, GOLD, 1.2); star(hx + 5.5, hy - 1, 2.4, GOLD, 1.2); line([[hx, hy + 3], [hx + 3, hy + 5], [hx + 6, hy + 3]], 1.6, INK); }
-    else { circ(hx + 1, hy - 1, 1.2, INK, 0); circ(hx + 5, hy - 1, 1.2, INK, 0); line([[hx + 1, hy + 3.5], [hx + 4, hy + 4.5]], 1.6, INK); }
-    if (o.sweat) { ctx.fillStyle = '#8EC5FF'; ctx.beginPath(); ctx.ellipse(hx - 9, hy - 4 + (T * 20 % 8), 1.8, 2.8, 0, 0, 7); ctx.fill(); }
-    if (o.pocket) { poly([[22, 36], [32, 36], [30, 44], [24, 44]], PAPER, 2); }
-    if (wr.tie) { poly([[27, 22], [21, 19], [21, 25]], RED, 1.5); poly([[27, 22], [33, 19], [33, 25]], RED, 1.5); }
-    if (wr.shades) { poly([[hx - 3, hy - 3], [hx + 2.5, hy - 3], [hx + 2, hy + 0.5], [hx - 2.5, hy + 0.5]], INK, 1); poly([[hx + 3.5, hy - 3], [hx + 9, hy - 3], [hx + 8.5, hy + 0.5], [hx + 4, hy + 0.5]], INK, 1); }
-    if (wr.cap) { poly([[hx - 8.5, hy - 3], [hx - 7, hy - 9], [hx, hy - 11], [hx + 7, hy - 9], [hx + 8.5, hy - 3]], RED, 2); line([[hx + 6, hy - 3.5], [hx + 15, hy - 2.5]], 2.5); }
-    if (wr.crown) poly([[hx - 7, hy - 7], [hx - 7, hy - 16], [hx - 3.5, hy - 11], [hx, hy - 17], [hx + 3.5, hy - 11], [hx + 7, hy - 16], [hx + 7, hy - 7]], GOLD, 1.8);
-    if (wr.chips) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(40, 40 - i * 3, 5, 2, 0, 0, 7); ctx.fillStyle = [RED, PAPER, '#3D7BFF'][i]; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.stroke(); }
-    ctx.restore();
-  }
   // the old master: tall, white beard, robe, round hat, cane
-  function master(x, y, s, o = {}) {
-    const k = s / 100; ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    line([[70, 30], [74, 100]], 3);                                   // cane
-    poly([[30, 40], [58, 40], [70, 100], [18, 100]], '#6B5CA5');       // robe
-    line([[22, 98], [66, 98]], 2, '#4A3F78');
-    circ(44, 20, 11, PAPER);                                            // head
-    poly([[34, 22], [54, 22], [49, 48], [44, 54], [39, 48]], PAPER, 2.5); // beard
-    line([[38, 17], [42, 16]], 1.8, INK); line([[46, 16], [50, 17]], 1.8, INK);  // brows
-    circ(40, 20, 1.2, INK, 0); circ(48, 20, 1.2, INK, 0);
-    poly([[28, 11], [60, 11], [54, 7], [34, 7]], '#2E2A40', 2.5); poly([[36, 7], [52, 7], [49, -2], [39, -2]], '#2E2A40', 2.5); // hat
-    if (o.give) line([[52, 46], [64 + o.give * 10, 50 - o.give * 6]], 3); else line([[52, 46], [70, 40]], 3);
-    line([[36, 46], [28, 66]], 3);
-    ctx.restore();
-  }
   // the Academy dealer. Hidden in plain sight: a cane leans behind him, and now and then the hat and beard flicker through
-  function dealer(x, y, s, o = {}) {
-    const k = s / 100; ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    ctx.globalAlpha = .5; line([[82, 34], [86, 100]], 3); line([[82, 34], [76, 32]], 3); ctx.globalAlpha = 1;   // somebody's cane
-    poly([[30, 40], [70, 40], [74, 100], [26, 100]], '#2B1A1F', 3);                      // vest
-    line([[50, 40], [50, 100]], 2, PAPER); poly([[44, 40], [56, 40], [50, 48]], RED, 1.5);  // shirt + bow tie
-    circ(50, 24, 15, PAPER);
-    if (o.beard) poly([[39, 28], [61, 28], [56, 52], [50, 58], [44, 52]], PAPER, 2.5); else line([[41, 28], [45, 31], [50, 29], [55, 31], [59, 28]], 2.5);
-    circ(45, 21, 1.6, INK, 0); circ(55, 21, 1.6, INK, 0);
-    if (o.hat) { poly([[33, 12], [67, 12], [61, 8], [39, 8]], '#2E2A40', 2.5); poly([[41, 8], [59, 8], [56, -2], [44, -2]], '#2E2A40', 2.5); }
-    line([[30, 50], [40, 70]], 3); line([[70, 50], [60, 70]], 3);
-    poly([[39, 66], [61, 66], [61, 76], [39, 76]], PAPER, 2); line([[42, 69], [58, 69]], 1.2, RED);   // the deck in his hands
-    ctx.restore();
-  }
   let REVEAL = !!store.get().reveal, figTaps = 0;
   const HINT = ['Hm? Eyes on the cards, kid.', 'Old man with a cane? Never met him.', 'Plenty of hats in this city.', '...You did not see that. Next hand.'];
   function star(x, y, r, fill, w = 2) {
@@ -271,8 +216,7 @@
       if (on !== was && tutR) { if (on) { tutR.play(); fire(tutR, 'reset'); tutFire('wave', 300); } else tutR.pause(); }
       was = on;
       if (on) { ctx = c; T = now / 1000; boil(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, 92, 110); const bob = 6 + Math.sin(T * 2) * 1.5, f = T % 11 < .14;
-        if (tutR) { if (REVEAL || f) disguise(); }
-        else if (REVEAL) master(4, bob, 100, {}); else dealer(-2, bob, 92, { hat: f, beard: f }); }
+        if (tutR && (REVEAL || f)) disguise(); }
       requestAnimationFrame(loop);
     }; requestAnimationFrame(loop);
   }
@@ -700,22 +644,17 @@
     else poly([[bx, by], [bx + bw, by], [bx + bw, by + bh], [Math.min(bx + bw - 10, x + 8), by + bh], [x, y], [Math.max(bx + 10, x - 6), by + bh], [bx, by + bh]], o.fill || PAPER, 2.5);
     ctx.fillStyle = o.col || INK; ctx.textAlign = 'left'; shown.forEach((l, i) => ctx.fillText(l, bx + 10, by + 6 + lh * (i + 1) - 5));
   }
-  function bartender(x, y, s) {
-    const k = s / 100; ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    poly([[30, 40], [70, 40], [74, 100], [26, 100]], '#2B1A1F', 3);            // vest
-    line([[50, 40], [50, 100]], 2, PAPER); poly([[44, 40], [56, 40], [50, 48]], RED, 1.5);   // shirt + bow tie
-    circ(50, 24, 15, PAPER); line([[41, 28], [45, 31], [50, 29], [55, 31], [59, 28]], 2.5);         // head + mustache
-    circ(45, 21, 1.6, INK, 0); circ(55, 21, 1.6, INK, 0);
-    const wipe = Math.sin(T * 3) * 8; line([[30, 50], [22 + wipe, 70]], 3); line([[70, 50], [80, 66]], 3);
-    poly([[16 + wipe, 66], [30 + wipe, 66], [30 + wipe, 76], [16 + wipe, 76]], '#BFD7FF', 2);   // the glass he keeps polishing
-    ctx.restore();
+  // fruit pictures for the players in a Bar story: each fruit is drawn once by Rive on a hidden canvas, kept as a still image, then the Rive copy is freed
+  const SPR = {};
+  function sprite(n) {
+    if (n in SPR) return SPR[n]; SPR[n] = null;
+    const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:160px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(c);
+    makeRive(c, n, 'State Machine 1', true).then(r => { if (!r) return c.remove(); stand(r);
+      setTimeout(() => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); SPR[n] = o; r.cleanup(); c.remove(); }, 500); });
+    return null;
   }
-  function stick(x, y, s, nm, o = {}) {                                   // a neutral figure for real players in a story
-    const k = s / 60; ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    line([[0, 4], [0, 30]], 3); line([[0, 12], [-12, 26 + (o.lean || 0)]], 3); line([[0, 12], [12, 26 - (o.lean || 0)]], 3);
-    circ(0, -6, 10, o.col || '#E6E1D6'); circ(-3.5, -8, 1.4, INK, 0); circ(3.5, -8, 1.4, INK, 0);
-    line([[-3, -1], [3, -1 + (o.smile ? -1 : 0)]], 1.6);
-    ctx.restore();
+  function seatFruit(x, y, s, nm, o = {}) {                                   // a player in a story: a fruit, with the name tag below
+    const im = o.fruit && sprite(o.fruit), d = s * 1.5; if (im) ctx.drawImage(im, x - d / 2, y + s * .55 - d + 4, d, d);
     if (nm) { const L = [].concat(nm), ty = y + s * .55; ctx.font = "800 14px 'Space Grotesk',sans-serif"; const w = Math.min(o.tw || 104, Math.max(...L.map(t => ctx.measureText(t).width)) + 12), h = 4 + L.length * 16;
       poly([[x - w / 2, ty], [x + w / 2, ty], [x + w / 2, ty + h], [x - w / 2, ty + h]], GOLD, 2); ctx.fillStyle = INK; ctx.textAlign = 'center';
       const fs = o.tw && o.tw < 104 ? 12 : 14; L.forEach((t, i) => { ctx.font = i ? `700 ${fs - 1}px 'Space Grotesk',sans-serif` : `800 ${fs}px 'Space Grotesk',sans-serif`; let u = t; while (ctx.measureText(u).width > w - 8 && u.length > 3) u = u.slice(0, -2) + '…'; ctx.fillText(u, x, ty + 15 + i * 16); }); }
@@ -727,7 +666,6 @@
     for (let r = 0; r < 1; r++) { line([[18, 62 + r * 56], [372, 62 + r * 56]], 4, '#7A4A2A');
       for (let i = 0; i < 11; i++) { const bx = 28 + i * 32, col = ['#4E8F5A', '#B9533A', '#E8C25A', '#7CB9D6', '#8A5A9C'][(i + r * 2) % 5]; poly([[bx, 60 + r * 56], [bx + 14, 60 + r * 56], [bx + 14, 38 + r * 56], [bx + 10, 30 + r * 56], [bx + 4, 30 + r * 56], [bx, 38 + r * 56]], col, 1.5); } }
     ctx.save(); ctx.shadowColor = '#7CF0FF'; ctx.shadowBlur = 12 + Math.sin(T * 4) * 4; label('THE BAR', 195, 102, 30, '#BFF6FF', 'Space Grotesk'); ctx.restore();
-    bartender(150, 112, 84);
     poly([[0, 200], [W, 200], [W, 222], [0, 222]], '#7A4A2A', 3);                 // counter top
     ctx.fillStyle = '#5E3820'; ctx.fillRect(0, 222, W, 338);
     ctx.beginPath(); ctx.ellipse(195, 442, 180, 92, 0, 0, 7); ctx.fillStyle = '#2E7D4F'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); }
@@ -739,7 +677,7 @@
       if (BS.pot) { label('Pot ' + fmtC(BS.pot), 195, 534, 18, GOLD, 'Space Grotesk'); }
       BS.ps.forEach(p => {
         if (p.out) ctx.globalAlpha = 0.45;
-        stick(p.x, p.y, 60, [[p.seat, p.name].filter(Boolean).join(' '), fmtC(p.stack)], { lean: p.lean || 0, col: p.col, tw: BS.ps.length > 3 ? 88 : 104 });   // 4 seats are 94px apart: tags stay apart
+        seatFruit(p.x, p.y, 60, [[p.seat, p.name].filter(Boolean).join(' '), fmtC(p.stack)], { fruit: p.fruit, tw: BS.ps.length > 3 ? 88 : 104 });   // 4 seats are 94px apart: tags stay apart
         (p.cards || [null, null]).forEach((c, i) => pcard(p.x - 14 + i * 28, p.y + 86, c, p.show && c, 0.8));
         if (p.bet) { const bx = p.x + (p.x < 195 ? 6 : -6), by = p.y + 108; circ(bx, by, 7, RED, 2); poly([[bx - 24, by + 9], [bx + 24, by + 9], [bx + 24, by + 25], [bx - 24, by + 25]], INK, 0); label(fmtC(p.bet), bx, by + 22, 15, GOLD, 'Space Grotesk'); }
         ctx.globalAlpha = 1;
@@ -763,7 +701,8 @@
     const busy = R.players.filter(p => p.pos !== '—' && p.name !== 'Dead money').filter(p => p.cards || (R.posts || []).some(q => q.p === p.name && q.kind !== 'ante') || acts.some(a => a.p === p.name && a.a !== 'fold' && a.a !== 'uncalled_returned') || (R.ask && R.ask.p === p.name));
     const P = (busy.length ? busy : R.players).slice(0, 4), n = P.length;
     const pos = n === 1 ? [[195, 336]] : n === 2 ? [[92, 346], [298, 346]] : n === 3 ? [[70, 352], [195, 334], [320, 352]] : [[52, 356], [148, 336], [242, 336], [338, 356]];
-    const ps = P.map((p, i) => ({ name: p.name === p.pos ? '' : p.name.split(' ').slice(-1)[0], full: p.name, seat: p.pos || '', stack: p.stack, cards: p.cards, x: pos[i][0], y: pos[i][1], bet: 0, lean: 0, out: false }));
+    const FR = ['Theo', 'Mika', 'Dex', 'Rosa', 'Jun']; let fk = 0;   // each player is a fruit; the one you play (the question's player) is the peach
+    const ps = P.map((p, i) => ({ name: p.name === p.pos ? '' : p.name.split(' ').slice(-1)[0], full: p.name, seat: p.pos || '', stack: p.stack, cards: p.cards, x: pos[i][0], y: pos[i][1], bet: 0, lean: 0, out: false, fruit: R.ask && R.ask.p === p.name ? 'F_Hero' : FR[fk++ % 5] }));
     const byName = nm => ps.find(p => p.full === nm) || null;
     const asker = R.ask && byName(R.ask.p);
     const bl = R.blinds || [], fmt = fmtC;
@@ -996,14 +935,14 @@
     label('Fruit Flop', 195, 120, 40, dark ? '#FFE08A' : INK);
     // hero: stands mid-sidewalk, walks while the street scrolls or toward a door
     const moving = Math.abs(SV.vel) > 0.5 || SV.drag, w = SV.walk;
-    // the fruit hero (Rive F_Hero) is its own canvas under the text layer; the stick figure is the fallback when Rive is missing
+    // the fruit hero (Rive F_Hero) is its own canvas under the text layer
     const fruit = (t, walk, w) => { walk = !!walk; if (walk !== SV.heroWalk && SV.heroR) { SV.heroWalk = walk; fire(SV.heroR, walk ? 'walk' : 'reset'); }   // the step cycle is in the Rive file (Walk)
       if (w && w.dx) { const a = Math.min(1, t / .62), e = a * a * (3 - 2 * a), b = Math.max(0, (t - .62) / .38);   // to a casino door: across the carpet to it, then in through it (smaller, fading into the light)
         SV.hero.style.transform = `translate(${(w.dx * e).toFixed(1)}px,${(-22 * e - 8 * b).toFixed(1)}px) scale(${(lerp(1, .74, e) * lerp(1, .8, b)).toFixed(3)})`; SV.hero.style.opacity = 1 - Math.max(0, (b - .35) / .5); return; }
       SV.hero.style.transform = `translateY(${lerp(560, 520, t) - 560}px) scale(${lerp(1, 78 / 110, t)})`;
       SV.hero.style.opacity = vil ? 1 : 1 - t; };
-    if (w) { const t = Math.min(1, (T - w.t0) / (w.dur || 0.7)); if (w.dx && SV.hero) { fruit(t, 1, w); if (t > .82) { ctx.fillStyle = `rgba(0,0,0,${((t - .82) / .18 * .85).toFixed(2)})`; ctx.fillRect(0, 0, W, H); } if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } else { SV.hero ? fruit(t, 1) : hero(195 - 50, lerp(560, 520, t), lerp(110, 78, t), { walk: T * 10, face: 'spark', me: 1 }); ctx.fillStyle = `rgba(0,0,0,${t * 0.8})`; if (t > .6) ctx.fillRect(0, 0, W, H); if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } }
-    else SV.hero ? fruit(0, moving) : hero(195 - 50, 560, 110, { walk: moving ? T * 8 : 0, face: 'calm', me: 1 });
+    if (w) { const t = Math.min(1, (T - w.t0) / (w.dur || 0.7)); if (w.dx && SV.hero) { fruit(t, 1, w); if (t > .82) { ctx.fillStyle = `rgba(0,0,0,${((t - .82) / .18 * .85).toFixed(2)})`; ctx.fillRect(0, 0, W, H); } if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } else { if (SV.hero) fruit(t, 1); ctx.fillStyle = `rgba(0,0,0,${t * 0.8})`; if (t > .6) ctx.fillRect(0, 0, W, H); if (t >= 1 && !w.done) { w.done = 1; w.cb(); } } }
+    else if (SV.hero) fruit(0, moving);
     if (M.snow) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath();   // flakes drift down
       for (let i = 0; i < 64; i++) { const r = 1.4 + (i % 4) * .55, y = (i * 137 + T * (34 + (i % 5) * 9)) % H, x = (((i * 71 + Math.sin(T * .9 + i) * 14 - SV.cam * .2) % W) + W) % W; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } ctx.fill(); }
     else if (M.rain) { ctx.strokeStyle = 'rgba(200,220,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 70; i++) { const x = (i * 71 + T * 60) % W, y = (i * 137 + T * 700) % H; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 14); } ctx.stroke(); }
