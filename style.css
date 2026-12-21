@@ -432,6 +432,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #lobby .tbl.soon{opacity:.55}#lobby .tbl.soon .rt .tg{background:#F4EFE4}
 /* table positions (user 12-21): a big dealer puck in front of the button seat, and each seat's position as a pill (BTN gold, blinds blue) */
 .dbtn{width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid #1B1A17;border-radius:50%;background:#FFE08A;box-shadow:0 3px 0 #1B1A17;display:flex;align-items:center;justify-content:center;line-height:1;z-index:2;animation:dbIn .5s cubic-bezier(.3,1.6,.5,1)}
+.dbtn.still{animation:none}
 .dbtn b{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px dashed rgba(27,26,23,.5);background:#FFFDF8;font:800 14px 'Space Grotesk',system-ui;color:#1B1A17}
 @keyframes dbIn{from{transform:scale(.3);opacity:0}}
 .ntag em{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#1B1A17;color:#FFF4D6;font:800 11.5px/1.45 'Space Grotesk',system-ui;vertical-align:2px}

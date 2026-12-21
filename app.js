@@ -615,7 +615,9 @@ const anteFromStack = sp => !!G.T.dead && /push/.test(sp.type);
 // the dealer button: a big puck on the felt right in front of the button seat (user 12-21: make the position clear)
 function dbtn(g) {
   const x = g.hero ? 252 : g.bx + (g.x - g.bx) * 0.22 + (g.bx < 195 ? 24 : g.bx > 195 ? -24 : 34), y = g.hero ? 446 : g.by + (g.bx === 195 ? 4 : 22);
-  return `<div class="dbtn" style="left:${Math.round(x)}px;top:${Math.round(y)}px"><b>D</b></div>`;
+  // the pop-in plays once per hand: the bets layer is redrawn after every action, which used to replay it each time (user 12-21)
+  const k = (G.st && G.st.deal) + ':' + Math.round(x), still = dbtn.k === k; dbtn.k = k;
+  return `<div class="dbtn${still ? ' still' : ''}" style="left:${Math.round(x)}px;top:${Math.round(y)}px"><b>D</b></div>`;
 }
 const posTag = pos => `<em class="p-${pos}">${pos}</em>`;
 function drawTable() {
