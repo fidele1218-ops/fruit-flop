@@ -44,7 +44,8 @@
   riveReady.then(() => {
     if (!on || !riveBuf || !window.rive) return;
     rive.RuntimeLoader.setWasmUrl('lib/rive.wasm'); const bg = el.querySelector('.tlBg');
-    const r = { cleanup() {} }; makeBg(bg, 'CasinoBG', new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter })).then(x => { if (!x) return; if (!on) return x.cleanup(); r.cleanup = () => x.cleanup(); });
+    let x = null; const r = { cleanup() { x && x.cleanup(); }, pause() { x && x.pause && x.pause(); }, play() { x && x.play && x.play(); } };   // stands in until the background is made
+    makeBg(bg, 'CasinoBG', new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter })).then(v => { if (!v) return; if (!on) return v.cleanup(); x = v; if (document.hidden && x.pause) x.pause(); });
     all.push(r);
   });
   Promise.all(Object.entries(SEATS).map(([n, s]) => {
@@ -77,6 +78,6 @@
   function close() { if (!on) return; on = false; timers.forEach(clearTimeout); el.classList.add('bye'); setTimeout(() => { all.forEach(r => { try { r.cleanup(); } catch (e) {} }); el.remove(); css.remove(); }, 380); }
   el.querySelector('.tlPlay').onclick = () => { sfx('tap'); close(); };
   // paused while the app is in the background
-  document.addEventListener('visibilitychange', () => { if (on) all.forEach(r => document.hidden ? r.pause() : r.play()); });
+  document.addEventListener('visibilitychange', () => { if (on) all.forEach(r => { try { document.hidden ? r.pause() : r.play(); } catch (e) {} }); });
   window.BC_TITLE = { close, get on() { return on; } };
 })();
