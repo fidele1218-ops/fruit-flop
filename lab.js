@@ -123,7 +123,7 @@
       const ok = step.fixed != null ? k === step.fixed : true;
       return `<button class="act${ok && step.fixed != null ? ' go' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} style="background:${col[k]}${step.who === view ? '' : '66'}">${a}<small>${share(L.w[step.who], step.mix, k).toFixed(0)}%</small></button>`;
     }).join('') : '';
-    $('#lbTop').innerHTML = `<button class="lbSpot" id="lbSpotB">${title()}<span>${L.edit ? 'Close ▴' : 'Change ▾'}</span></button>${L.edit ? setup() : ''}`;
+    $('#lbTop').innerHTML = `<p class="lbIntro">Every move tells you something. Here you see which hands each player <b>can still hold</b> after each move.</p><button class="lbSpot" id="lbSpotB">${title()}<span>${L.edit ? 'Close ▴' : 'Change ▾'}</span></button>${L.edit ? setup() : ''}`;
     $('#lbMain').innerHTML = `<div class="lbLine"><button id="lbBack" aria-label="Back" ${L.hist.length ? '' : 'disabled'}>◀</button>${parts.join('<em>›</em>')}</div>
       <div class="lbTabs">${tab(o)}${tab(L.me)}</div>
       <div class="lbOne">${grid(view, step && step.who === view ? step : null)}</div>
@@ -182,6 +182,7 @@
       if (d[up] > 3 || d[dn] < -3) say += '.';
     }
     L.say = say[0].toUpperCase() + say.slice(1);
+    if (L.k === L.pre) L.say += ` Now the flop: ${pretty(L.board)}.`;
     L.view = null;   // the grid follows whoever moves next
     if (!quiet) draw();
   }
@@ -205,13 +206,11 @@
     if (!L.me || (L.me !== sp.oop && L.me !== sp.ip)) L.me = sp.oop;
     L.mark = ctx ? ctx.mark : null;
     // play the preflop (and, from a table, the flop actions before the hero) so it opens on a real decision
-    const upto = ctx ? ctx.upto : L.pre;
+    const upto = ctx ? ctx.upto : 0;   // from the street: start before anyone acts, so you build the ranges yourself (user 12-21: what is this?)
     while (L.k < Math.min(upto, L.pre) && L.steps[L.k]) act(L.steps[L.k].fixed, true);
     (ctx && ctx.flop || []).forEach(lab => { const s = L.steps[L.k]; const k = s ? s.acts.indexOf(lab) : -1; if (k >= 0) act(k, true); });
-    const pv = { Raise: ['opens', 'open'], Call: ['calls', 'call'], '3-bet': ['3-bets', '3-bet'] };
-    const pre = L.hist.slice(0, L.pre).map(x => { const v = pv[x.a.split(' ')[0]] || [x.a, x.a]; return x.who === L.me ? `you ${v[1]} ${x.sh.toFixed(0)}%` : `${x.who} ${v[0]} ${x.sh.toFixed(0)}%`; });
     if (ctx) L.say = `You are ${L.me} with ${ctx.mark} (outlined on your grid).`;
-    else L.say = `${pre.join(', then ')}. Bright squares = hands still possible.`;
+    else { const s0 = L.steps[0], a0 = s0.acts[s0.fixed].split(' ')[0].toLowerCase(); L.say = `Before anyone acts, ${ON(s0.who)} (${s0.who}) could hold any hand. The colours show what each hand does: grey folds, orange ${a0}s. Tap ${a0} and only the ${a0.replace(/e$/, "")}ing hands stay.`; }
     draw();
   }
   function open(from = 'home', ctx) {
@@ -245,5 +244,7 @@
     const nk = q.nk, flop = nk === 'root' ? [] : nk === 'Check' ? ['Check'] : ['Check', nk.split('/')[1]];
     return { spot: q.sp.spot, board: q.b, upto: 9, flop, me: q.s.hero, mark: q.h };
   }
-  window.BC_LAB = { open, forPre, forFlop };
+  // Academy explanations: what two hole cards make on a flop (index into FLOP_T)
+  const kind = (cards, board) => flopType(cid(cards[0]), cid(cards[1]), board.map(cid));
+  window.BC_LAB = { open, forPre, forFlop, kind, FLOP_T };
 })();

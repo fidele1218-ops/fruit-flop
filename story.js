@@ -176,7 +176,7 @@
     $$('#tutBody .act').forEach(x => { const i = +x.dataset.k; x.disabled = true; if (i === bi) x.classList.add('ans'); else if (i === k) x.classList.add('miss'); });
     score[1]++; score[0] += v;
     const a = n.a[bi].split(' '), mix = n.a.map((x, i) => fr[i] >= 10 ? `${x} ${fr[i]}%` : '').filter(Boolean).join(', ');
-    verdict(v > 0, (v === 0.5 ? 'Close: a small part of the mix. ' : '') + (best >= 75 ? `With ${st.hand} the solver will ${a[0].toLowerCase()}${a[1] ? ' ' + a[1] + 'bb' : ''} ${best}% of the time.` : `${st.hand} is a mix: ${mix}.`),
+    verdict(v > 0, (v === 0.5 ? 'Close: a small part of the mix. ' : '') + (st.why ? st.why : best >= 75 ? `With ${st.hand} the solver will ${a[0].toLowerCase()}${a[1] ? ' ' + a[1] + 'bb' : ''} ${best}% of the time.` : `${st.hand} is a mix: ${mix}.`),
       `<div class="tBars fl">${n.a.map((x, i) => `<span><em>${x}</em><s style="width:${fr[i]}%"></s>${fr[i]}%<b></b></span>`).join('')}<small>Whole range: ${n.a.map((x, i) => `${x} ${n.f[i]}%`).join(' · ')}</small></div>`);
   }
   function paintTut() {
@@ -480,60 +480,49 @@
     });
     return (out.length ? out.join(', ') + '.' : 'Folded to you.') + ` You're ${s.hero}.`;
   }
-  function cardsFor(h) {
-    const s1 = SU[Math.floor(Math.random() * 4)];
-    let s2 = h.length === 2 || h[2] === 'o' ? SU[(SU.indexOf(s1) + 1 + Math.floor(Math.random() * 3)) % 4] : s1;
+  function cardsFor(h, rnd = Math.random) {
+    const s1 = SU[Math.floor(rnd() * 4)];
+    let s2 = h.length === 2 || h[2] === 'o' ? SU[(SU.indexOf(s1) + 1 + Math.floor(rnd() * 3)) % 4] : s1;
     return [h[0] + s1, h[1] + s2];
   }
   // pick near-the-edge decisions with a clear answer (or, for the grid chapter, mixed ones) from the solver data
-  // how far a hand sits from the edge of the range in this spot: hands ranked by their best non-fold EV, 0 = right at the edge
-  const EDGE = new Map();
-  function edge(s, hi) {
-    let m = EDGE.get(s);
-    if (!m) {
-      const n = s.acts.length, live = s.w.filter((v, i) => i % 2 === 0 && !(s.x && s.x.includes(v)));
-      const best = i => Math.max(...s.acts.slice(1).map((_, k) => s.e[i * n + k + 1]));
-      const order = live.sort((a, b) => best(b) - best(a)), cut = order.filter(i => s.f.charCodeAt(i * n) - 48 < 50).length;
-      m = new Map(order.map((i, r) => [i, Math.abs(r - cut)])); EDGE.set(s, m);
-    }
-    return m.get(hi) ?? 99;
-  }
   function pickHands(c) {
     const P = c.pick, src = P.src === 'tourney' ? tspots : P.src === 'icm' ? ispots : spots, has = (v, x) => v === undefined || [].concat(v).includes(x), min = P.min || 90;
     const pool = src.filter(s => has(P.st === undefined && !P.src ? 100 : P.st, s.st) && has(P.type, s.type) && has(P.hero, s.hero) && has(P.op, opener(s)) && has(P.la, last(s)) && has(P.sc, s.sc) && (!P.f || P.f(s)) && (P.calls || !s.line.some(x => /:Call/.test(x))));
-    const out = [], used = new Set();
-    for (let tries = 0; pool.length && out.length < P.n && tries < 600; tries++) {
-      const s = pool[Math.floor(Math.random() * pool.length)], n = s.acts.length;
+    const out = [], used = new Set(), rnd = seeded(c.id), N = Math.min(P.n, 7);   // same questions every time; 4 taught + 3 recap
+    for (let tries = 0; pool.length && out.length < N && tries < 3000; tries++) {
+      const s = pool[Math.floor(rnd() * pool.length)], n = s.acts.length;
       let live = s.w.filter((v, i) => i % 2 === 0 && !(s.x && s.x.includes(v))); if (P.h) live = live.filter(i => P.h.test(HANDS[i]));
       if (!live.length) continue;
-      const hi = live[Math.floor(Math.random() * live.length)];
+      const hi = live[Math.floor(rnd() * live.length)];
       const h = HANDS[hi], f = s.acts.map((_, k) => s.f.charCodeAt(hi * n + k) - 48), top = Math.max(...f);
       const fold = f[0] === top, want = out.length % 2 === 0;               // alternate fold / play answers (not with a hand filter)
       // edge-of-range hands first (the last ~20 hands in or the first ~20 out), with a clear answer (>= 70%). AA and 72o rarely (user 12-17)
-      if (P.mixed ? top > 75 || top < 40 : top < (tries > 400 ? 70 : Math.min(min, 70)) || (!P.h && tries < 400 && fold === want) || (!P.h && tries < 300 && edge(s, hi) > 20)) continue;
+      if (P.mixed ? top > 75 || top < 40 : top < 90 || (!P.h && tries < 1500 && fold === want)) continue;
       const key = s.st + s.hero + s.line.join() + h; if (used.has(key)) continue;
-      let why;
+      let why = P.mixed || P.odds ? undefined : preWhy(c, s, h, P.src); if (!P.mixed && !P.odds && !why) continue;   // only hands the data can explain
       if (P.odds) {                                                        // only hands where price vs equity gives the solver's answer
         const r = villainRange(s, P.src); if (!r) continue;
         const o = potOdds(s, P.src), q = eqVs(h, r); if (Math.abs(q - o.need) < 0.04 || (q > o.need) === fold) continue;
         why = `Pay ${o.add} to win ${o.pot}: you need ${pc(o.need)}. ${h} has ${pc(q)} against their range. ${fold ? 'Fold.' : 'Call.'}`;
       }
       used.add(key);
-      out.push({ hero: s.hero, line: s.line, hand: h, cards: cardsFor(h), st: s.st, src: P.src, sp: s, say: (s.note ? s.note.replace(' · ', '. ') + '. ' : '') + tell(s), auto: 1, odds: P.odds, why });
+      out.push({ hero: s.hero, line: s.line, hand: h, cards: cardsFor(h, rnd), st: s.st, src: P.src, sp: s, say: (s.note ? s.note.replace(' · ', '. ') + '. ' : '') + tell(s), auto: 1, odds: P.odds, why });
     }
     return out;
   }
   // flop chapters: P.fl = [[spot, board, node, 'hand classes'?], ...]; clear hands first, and the right action varies
-  function pickFlop(P) {
-    const out = [], used = new Set(); let prev = -1;
-    for (let t = 0; out.length < P.n && t < 600; t++) {
-      const [sn, b, nk, hs] = P.fl[Math.floor(Math.random() * P.fl.length)], sp = FLD[sn], n = sp && sp.boards[b] && sp.boards[b][nk]; if (!n) continue;
-      const hl = hs ? hs.split(' ') : Object.keys(n.h), h = hl[Math.floor(Math.random() * hl.length)], fr = n.h[h]; if (!fr) continue;
+  function pickFlop(c) {
+    const P = c.pick, out = [], used = new Set(), rnd = seeded(c.id), N = Math.min(P.n, 7); let prev = -1;
+    for (let t = 0; out.length < N && t < 3000; t++) {
+      const [sn, b, nk, hs] = P.fl[Math.floor(rnd() * P.fl.length)], sp = FLD[sn], n = sp && sp.boards[b] && sp.boards[b][nk]; if (!n) continue;
+      const hl = hs ? hs.split(' ') : Object.keys(n.h), h = hl[Math.floor(rnd() * hl.length)], fr = n.h[h]; if (!fr) continue;
       const top = Math.max(...fr), bi = fr.indexOf(top), key = sn + b + nk + h;
-      if (used.has(key) || (t < 450 && top < 70) || (t < 250 && bi === prev)) continue;
+      if (used.has(key) || (t < 1500 && bi === prev)) continue;
       const cards = BC_FLOP.deal(h, b), s = BC_FLOP.story(sp, nk); if (!cards || !s) continue;
+      const why = flopWhy(sp, b, nk, n, h, cards); if (!why) continue;   // only hands the data can explain
       used.add(key); prev = bi;
-      out.push({ fl: [sn, b, nk], hand: h, cards, say: `${s.pre} ${s.now} You're ${s.hero}.` });
+      out.push({ fl: [sn, b, nk], hand: h, cards, why, say: `${s.pre} ${s.now} You're ${s.hero}.` });
     }
     return out;
   }
@@ -544,10 +533,71 @@
     if (Math.max(...f) < 75) return `${st.hand} is a mix here. The solver splits ${sp.acts.map((a, k) => f[k] >= 10 ? nm(a) + ' ' + f[k] + '%' : '').filter(Boolean).join(', ')}.`;
     return best === 0 ? `${st.hand}: Fold. Playing it loses about ${Math.abs(Math.max(...e.slice(1))).toFixed(2)}bb.` : `${st.hand}: ${nm(sp.acts[best])}. Worth +${ev.toFixed(2)}bb more than folding.`;
   }
+  // ---------- picked questions with reasons (user 12-21: Academy must explain, not repeat the tables) ----------
+  // Each chapter deals the same questions every time (seeded by its id), and only hands whose answer the data can explain:
+  // the hand sits on the edge of the range (a neighbour plays differently), plus a chapter reason when the numbers agree.
+  const seeded = id => { let s = 7; for (const ch of id) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+  const RANKS = '23456789TJQKA', VERB = a => ({ Fold: 'folds', Call: 'calls', Check: 'checks', Limp: 'limps', Raise: 'raises', '3-bet': '3-bets', '4-bet': '4-bets', '5-bet': '5-bets', 'All-in': 'shoves' })[a.split(' ')[0]] || a.split(' ')[0].toLowerCase();
+  // the next stronger and weaker hand of the same family: K9o -> KTo / K8o, 66 -> 77 / 55
+  function neighbours(h) {
+    const r1 = RANKS.indexOf(h[0]), r2 = RANKS.indexOf(h[1]), t = h.slice(2), mk = (a, b) => a === b ? RANKS[a] + RANKS[b] : RANKS[a] + RANKS[b] + t;
+    if (h.length === 2) return [r1 < 12 ? mk(r1 + 1, r1 + 1) : null, r1 > 0 ? mk(r1 - 1, r1 - 1) : null];
+    return [r2 + 1 < r1 ? mk(r1, r2 + 1) : null, r2 > 0 ? mk(r1, r2 - 1) : null];
+  }
+  const topOf = (s, h) => { const f = freqs(s, h), m = Math.max(...f); return { k: f.indexOf(m), m }; };
+  const playAs = (s, h) => { const t = topOf(s, h); return t.m < 75 ? 'mixes' : VERB(s.acts[t.k]); };
+  // the edge line: why this exact hand gets this answer (null = not on an edge, so not explained here)
+  function edgeWhy(s, h, best) {
+    const [up, dn] = neighbours(h), a = VERB(s.acts[best]);
+    const diff = x => x && playAs(s, x) !== a;
+    if (dn && diff(dn) && (!up || !diff(up))) return `${h} is the last ${h.length === 2 ? 'pair' : h[0] + 'x' + (h[2] === 's' ? ' suited' : ' offsuit')} that ${a} here: ${dn} already ${playAs(s, dn)}.`;
+    if (up && diff(up)) return `${up} ${playAs(s, up)}, but ${h} is one step weaker and ${a}.`;
+    return null;
+  }
+  // chapter reasons, each from the data and only when it points the same way as the answer
+  function seatWhy(s, h, src) {   // the same hand from every first-in seat
+    const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB'].map(p => { const sp = findSpot(p, POS.slice(0, POS.indexOf(p)).map(x => x + ':Fold'), s.st, src); return sp ? [p, topOf(sp, h).k > 0] : null; }).filter(Boolean);
+    const on = seats.filter(x => x[1]).map(x => x[0]), off = seats.filter(x => !x[1]).map(x => x[0]);
+    if (!on.length || !off.length) return null;
+    return `${h} first in: plays from ${on.join(', ')}; folds from ${off.join(', ')}.`;
+  }
+  function priceWhy(s, h, src, best) {   // a call (or a fold) against a single raise or shove: price vs equity
+    if (!/^(Call|Fold)/.test(s.acts[best]) || !s.acts.some(a => /^Call/.test(a))) return null;
+    const r = villainRange(s, src); if (!r || !EQ) return null;
+    const ag = s.line.find(x => !/:Fold$/.test(x)), [v, act] = ag.split(':'), to = +act.split(' ').pop();
+    const mine = s.hero === 'BB' ? 1 : s.hero === 'SB' ? 0.5 : 0, add = +(to - mine).toFixed(2), pot = +(s.pot + add).toFixed(2), need = add / pot, q = eqVs(h, r);
+    const call = /^Call/.test(s.acts[best]);
+    if (call !== q > need || Math.abs(q - need) < 0.03) return null;
+    return `You pay ${add} to win ${pot}: you need ${pc(need)}. ${h} has ${pc(q)} against the ${v} ${act.split(' ')[0].toLowerCase()} range.`;
+  }
+  function blockWhy(h) {   // what your cards remove from AA, KK and AK
+    const nA = [...h.slice(0, 2)].filter(x => x === 'A').length, nK = [...h.slice(0, 2)].filter(x => x === 'K').length, C2 = n => n * (n - 1) / 2;
+    const out = [['AA', 6, C2(4 - nA)], ['KK', 6, C2(4 - nK)], ['AK', 16, (4 - nA) * (4 - nK)]].filter(x => x[2] < x[1]).map(([x, all, n]) => `${x} ${all} → ${n}`);
+    return out.length ? `Your cards cut their best hands: ${out.join(', ')} combos.` : null;
+  }
+  function preWhy(c, s, h, src) {
+    const f = freqs(s, h), m = Math.max(...f), best = f.indexOf(m); if (m < 90) return null;
+    const e = edgeWhy(s, h, best); if (!e) return null;
+    const P = c.pick, extra = (P.type === 'RFI' || c.id.startsWith('o_')) && !P.src ? seatWhy(s, h, src) : c.id === 'blockers' ? (best > 0 ? blockWhy(h) : null) : priceWhy(s, h, src, best);
+    const n = s.acts.length, i = HANDS.indexOf(h), ev = s.e[i * n + best] / 100, alt = s.acts.map((_, k) => k === best ? null : s.e[i * n + k] / 100).filter(x => x !== null), gap = ev - Math.max(...alt);
+    const evl = gap < 0.05 ? `A close call: the next best play is only ${gap.toFixed(2)}bb worse.` : `${s.acts[best].split(' ')[0]} is worth ${gap.toFixed(2)}bb more than the next best play.`;
+    return [`${s.acts[best].split(' ')[0]}.`, e, extra, evl].filter(Boolean).join(' ');
+  }
+  function flopWhy(sp, b, nk, n, h, cards) {
+    const fr = n.h[h], m = Math.max(...fr), bi = fr.indexOf(m); if (m < 85 || (n.x || []).includes(h) || !window.BC_LAB) return null;
+    const bd = b.match(/../g), mine = BC_LAB.kind(cards, bd), same = [];
+    for (const [x, xf] of Object.entries(n.h)) { const cs = BC_FLOP.deal(x, b); if (cs && BC_LAB.kind(cs, bd) === mine) same.push(xf); }
+    if (same.length < 3) return null;
+    const share = same.reduce((a, xf) => a + xf[bi], 0) / same.length; if (share < 75) return null;
+    const cls = BC_LAB.FLOP_T[mine].toLowerCase(), e = n.e && n.e[h];
+    const evl = e ? ` ${n.a[bi].split(' ')[0]} keeps ${(e[bi] - Math.max(...e.filter((_, k) => k !== bi))).toFixed(2)}bb more than ${n.a.length > 2 ? 'the next best play' : n.a[1 - bi].split(' ')[0].toLowerCase()}.` : '';
+    return `On ${pretty(bd)} your ${h} is: ${cls}. Hands like it ${VERB(n.a[bi]).replace(/s$/, '')} ${Math.round(share)}% of the time here.${evl}`;
+  }
+  const pretty = bd => bd.map(c => (c[0] === 'T' ? '10' : c[0]) + SYM[c[1]]).join(' ');
   function chapterSteps(c) {
     const base = c.steps();
     if (!c.pick) return base;
-    const hands = c.pick.fl ? pickFlop(c.pick) : pickHands(c), recap = hands.splice(Math.max(0, hands.length - 3));
+    const hands = c.pick.fl ? pickFlop(c) : pickHands(c), recap = hands.splice(Math.max(0, hands.length - 3));
     return [...base, ...hands, { say: 'Recap time. Three more, no hints.', recap: 1 }, ...recap.map(x => Object.assign(x, { say: 'Recap: ' + x.say })), { done: 1, say: '' }];
   }
   // stepping stones (user 12-17): each tab is one path; the next unfinished chapter is the stone in focus (1 Juice to start),
@@ -1033,7 +1083,9 @@
     };
     requestAnimationFrame(loop);
   })();
-  window.BC_STORY = { openPlace, clearPlace, setMood: m => { SV.M = m; } };
+  // review helper: the picked questions of every chapter that has them (tools/test/academy_picks.js prints them)
+  const picks = async () => { await loadAll(); const out = []; for (const c of CHAPTERS.filter(x => x.pick)) { await loadFlop(c); out.push({ id: c.id, tab: c.tab || 0, name: c.name, qs: chapterSteps(c).filter(x => x.hand).map(x => ({ say: x.say, hand: x.hand, why: x.why, fl: x.fl })) }); } return out; };
+  window.BC_STORY = { openPlace, clearPlace, setMood: m => { SV.M = m; }, picks };
   const play = $('#play'), old = play.onclick;
   play.onclick = () => store.get().tut ? old() : startChapter(0);
 })();

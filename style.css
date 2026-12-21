@@ -469,3 +469,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbSheet>b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}
 .lbChips{display:flex;gap:6px}.lbChips button{flex:1;padding:6px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17;display:flex;flex-direction:column;align-items:center}
 .lbChips button small{font-size:12px;font-weight:600;color:#6E695E}.lbChips button.on{background:#1B1A17;color:#FFE08A}.lbChips button.on small{color:#E6E1D6}
+.lbIntro{margin:0;font-size:15px;line-height:1.35;text-align:center;color:#3A372F}
