@@ -326,6 +326,8 @@
   const opener = s => who(s.line.find(x => /:Raise/.test(x))), last = s => who(ag(s).pop());
   const shoved = s => s.line.some(x => /All-in/.test(x)), limped = s => s.line.some(x => /Limp/.test(x));
   const BL = ['SB', 'BB'], ALL_ST = [20, 40, 60, 100];
+  const BTN_BOARDS = ['JdJc3h', 'TdTc3h', 'KdKc6c', 'KcQc8c', 'Qc5c2c', 'Kc6c4c', 'Ac3d2h', 'Ac7d4h', 'AcQc3d', 'Kc6d2h', 'Qc6d3h', 'Kc7d4h', '9c8d7d', 'Tc8d7h', 'JcTc9d', '4d4c2h', '6c4c2d', 'Tc4d3h'];
+  const BOARD_Q = BTN_BOARDS.map(b => ['100bb_BTN_BB_srp', b, 'Check']);
   const CHAPTERS = [
     // Basics: cash 100bb
     { id: 'table', name: 'Table & seats', sub: 'Positions, blinds, moves', steps: () => [...B.slice(0, 19), B[35]] },
@@ -352,6 +354,9 @@
     { id: 'stack', name: 'Stack depth', sub: 'Why the same hand changes at 10bb', steps: () => B.slice(25, 35) },
     { id: 'odds', name: 'Pot odds & equity', sub: 'Is the price right?', pick: { src: 'tourney', type: 'call_push', hero: 'BB', odds: 1, n: 8 }, steps: oddsSteps },
     // Advanced: cash, all stacks
+    { id: 'one', tab: 1, name: 'Change one thing', sub: 'Same hand, one difference, a different answer', pick: { pairs: ['seat', 'stack', 'board', 'seat', 'stack', 'board'], fl: [['100bb_BTN_BB_srp']] },
+      steps: () => [{ say: 'Tables give you a new spot every hand. Here you get the same hand twice, with ONE thing changed.' }, { say: 'The seat, the stack or the board. Watch how the answer moves, and why.' }] },
+    { id: 'boards', tab: 4, name: 'Board types', sub: 'Which flops the raiser bets, and how big', pick: { fl: BOARD_Q, n: 7 }, steps: boardSteps },
     { id: 'narrow', tab: 1, name: 'Watch ranges shrink', sub: 'Every action removes hands', steps: () => { const l = ['UTG:Fold', 'HJ:Fold', 'CO:Raise 2.5', 'BTN:3-bet 7.5', 'SB:Fold', 'BB:Fold', 'CO:Call 7.5']; return [
       { say: 'Every action tells you something. Watch two ranges shrink, hand by hand.' },
       { nr: [l, 3, ['CO']], say: 'CO opens to 2.5. Red: every hand CO opens.' },
@@ -434,16 +439,16 @@
   }
   // flop chapters: P.fl = [[spot, board, node, 'hand classes'?], ...]; clear hands first, and the right action varies
   function pickFlop(c) {
-    const P = c.pick, out = [], used = new Set(), rnd = seeded(c.id), N = Math.min(P.n, 7); let prev = -1;
+    const P = c.pick, out = [], used = new Set(), per = {}, rnd = seeded(c.id), N = Math.min(P.n, 7); let prev = -1;
     for (let t = 0; out.length < N && t < 3000; t++) {
       const [sn, b, nk, hs] = P.fl[Math.floor(rnd() * P.fl.length)], sp = FLD[sn], n = sp && sp.boards[b] && sp.boards[b][nk]; if (!n) continue;
       const hl = hs ? hs.split(' ') : Object.keys(n.h), h = hl[Math.floor(rnd() * hl.length)], fr = n.h[h]; if (!fr) continue;
       const top = Math.max(...fr), bi = fr.indexOf(top), key = sn + b + nk + h;
-      if (used.has(key) || (t < 1500 && bi === prev)) continue;
+      if (used.has(key) || (t < 1500 && bi === prev) || (t < 2000 && (per[b] || 0) >= 2)) continue;
       const cards = BC_FLOP.deal(h, b), s = BC_FLOP.story(sp, nk); if (!cards || !s) continue;
       const why = flopWhy(sp, b, nk, n, h); if (!why) continue;   // only hands the data can explain
-      used.add(key); prev = bi;
-      out.push({ fl: [sn, b, nk], hand: h, cards, why, say: `${s.pre} ${s.now} You're ${s.hero}.` });
+      used.add(key); prev = bi; per[b] = (per[b] || 0) + 1;
+      out.push({ fl: [sn, b, nk], hand: h, cards, why, say: `${stTag(sn)} ${s.pre} ${s.now} You're ${s.hero}.` });
     }
     return out;
   }
@@ -549,7 +554,12 @@
     }
     return made ? made + (draw ? ' and ' + draw : '') : draw ? draw + ' and no pair' : 'no pair and no draw';
   }
+  const CD = {};   // memo: hand class + board -> description
   function classDesc(h, bd) {
+    const key = h + bd.join(''); if (key in CD) return CD[key];
+    return (CD[key] = classDesc0(h, bd));
+  }
+  function classDesc0(h, bd) {
     const used = new Set(bd), seen = new Set();
     for (const x of 'shdc') for (const y of 'shdc') {
       if (h.length === 2 ? x >= y : h[2] === 's' ? x !== y : x === y) continue;
@@ -568,9 +578,82 @@
     return `On ${pretty(bd)} your ${h} has ${mine}. Other hands with ${mine} ${VERB(n.a[bi]).replace(/s$/, '')} ${Math.round(share)}% of the time here.${evl}`;
   }
   const pretty = bd => bd.map(c => (c[0] === 'T' ? '10' : c[0]) + SYM[c[1]]).join(' ');
+  const stTag = sn => { const m = sn.match(/^(t?)(\d+)bb/); return m ? `${m[1] ? 'Tourney' : 'Cash'} ${m[2]}bb.` : ''; };
+  // ---------- "Change one thing": the same hand twice, one difference (seat, stack or board), both answers clear ----------
+  const BEHIND = { UTG: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 };
+  function clear(s, h) {   // the solver's answer when it is clear: >= 90% and >= 0.1bb better than the next play
+    if (!s || !h) return null; const f = freqs(s, h), k = f.indexOf(Math.max(...f)); if (f[k] < 90 || (s.x && s.x.includes(HANDS.indexOf(h)))) return null;
+    const n = s.acts.length, i = HANDS.indexOf(h), ev = s.acts.map((_, j) => s.e[i * n + j] / 100), o = ev.map((_, j) => j).sort((x, y) => ev[y] - ev[x]);
+    return o[0] === k && ev[k] - ev[o[1]] >= 0.1 ? { k, a: s.acts[k].split(' ')[0], gap: ev[k] - ev[o[1]], next: s.acts[o[1]].split(' ')[0].toLowerCase() } : null;
+  }
+  const evl = c => `${c.a} beats ${c.next} by ${c.gap.toFixed(2)}bb.`;
+  const qStep = (s, h, src, rnd, say, why) => ({ hero: s.hero, line: s.line, hand: h, cards: cardsFor(h, rnd), st: s.st, src, sp: s, say, auto: 1, why });
+  const firstIn = (p, st) => findSpot(p, POS.slice(0, POS.indexOf(p)).map(x => x + ':Fold'), st);
+  const deep = h => h.length === 2 ? RANKS.indexOf(h[0]) <= 7 : h[2] === 's' && RANKS.indexOf(h[1]) <= 8 && RANKS.indexOf(h[0]) - RANKS.indexOf(h[1]) <= 3;   // small pairs, suited connectors and gappers
+  const high = h => h.length === 3 && h[2] === 'o' && RANKS.indexOf(h[1]) >= 7;   // offsuit high cards (9+ kicker)
+  // opening folds cost only ~0.01-0.05bb, so the pairs use the BB's defense, where both answers are clear (>= 0.1bb)
+  const bbVs = (op, st) => findSpot('BB', OP(op, 'BB'), st);
+  function pairSeat(rnd, used) {
+    for (let t = 0; t < 600; t++) {
+      const h = HANDS[Math.floor(rnd() * 169)]; if (used.has(h)) continue;
+      const [o1, o2] = [['UTG', 'BTN'], ['HJ', 'BTN'], ['UTG', 'CO'], ['HJ', 'SB'], ['UTG', 'SB']][Math.floor(rnd() * 5)];
+      const A = bbVs(o1, 100), Bs = bbVs(o2, 100), a = clear(A, h), b = clear(Bs, h), r1 = firstIn(o1, 100), r2 = firstIn(o2, 100);
+      if (!a || !b || a.k !== 0 || b.k === 0 || !r1 || !r2) continue; used.add(h);
+      return [qStep(A, h, undefined, rnd, `Cash 100bb. ${o1} opens. You're BB.`, `${a.a}. ${o1} opens only ${r1.tot[1]}% of hands, and ${h} does badly against that strong range. ${evl(a)}`),
+        qStep(Bs, h, undefined, rnd, `One change: same ${h} in the BB, but ${o2} opens instead of ${o1}. Cash 100bb.`, `${b.a}. ${o2} opens ${r2.tot[1]}% of hands, a much weaker range, so ${h} is now worth playing. ${evl(b)}`)];
+    }
+    return [];
+  }
+  // cash stacks barely move the fold/call line by >= 0.1bb, so the stack pair is a tournament open: raise at 40bb, shove at 15 or 10bb
+  const tIn = (p, st) => findSpot(p, POS.slice(0, POS.indexOf(p)).map(x => x + ':Fold'), st, 'tourney');
+  function pairStack(rnd, used) {
+    for (let t = 0; t < 800; t++) {
+      const h = HANDS[Math.floor(rnd() * 169)], p = ['CO', 'BTN'][Math.floor(rnd() * 2)], lo = [15, 10][Math.floor(rnd() * 2)]; if (used.has(h)) continue;
+      const A = tIn(p, 40), Bs = tIn(p, lo), a = clear(A, h), b = clear(Bs, h); if (!a || !b || a.a !== 'Raise' || b.a !== 'All-in') continue;
+      const fe = foldEq(Bs, Bs.acts[b.k], 'tourney'); if (fe == null || fe < 0.3) continue; used.add(h);
+      return [qStep(A, h, 'tourney', rnd, `Tourney 40bb. Folded to you. You're ${p}.`, `${a.a}. With 40bb a small raise keeps the pot small and leaves room to play after the flop. ${evl(a)}`),
+        qStep(Bs, h, 'tourney', rnd, `One change: same ${h} from ${p}, but only ${lo}bb deep. Tourney, folded to you.`, `All-in. A raise to 2 would be a big part of ${lo}bb and invites a re-shove. Shoving wins the ${Bs.pot}bb in the middle when everyone folds, ${pc(fe)} of the time here. ${evl(b)}`)];
+    }
+    return [];
+  }
+  function pairBoard(rnd, used) {
+    const sn = '100bb_BTN_BB_srp', sp = FLD[sn]; if (!sp) return [];
+    const bs = Object.keys(sp.boards), story = BC_FLOP.story(sp, 'Check');
+    for (let t = 0; t < 4000; t++) {
+      const b1 = bs[Math.floor(rnd() * bs.length)], b2 = bs[Math.floor(rnd() * bs.length)], n1 = sp.boards[b1].Check, n2 = sp.boards[b2].Check; if (b1 === b2 || !n1 || !n2) continue;
+      const hs = Object.keys(n1.h).filter(h => n2.h[h] && !used.has(h)), h = hs[Math.floor(rnd() * hs.length)]; if (!h) continue;
+      const w1 = flopWhy(sp, b1, 'Check', n1, h), w2 = flopWhy(sp, b2, 'Check', n2, h); if (!w1 || !w2 || classDesc(h, b1.match(/../g)) === classDesc(h, b2.match(/../g))) continue;
+      const k1 = n1.h[h].indexOf(Math.max(...n1.h[h])), k2 = n2.h[h].indexOf(Math.max(...n2.h[h])); if (n1.a[k1].split(' ')[0] === n2.a[k2].split(' ')[0]) continue;
+      const c1 = BC_FLOP.deal(h, b1), c2 = BC_FLOP.deal(h, b2); if (!c1 || !c2) continue; used.add(h);
+      const say = `Cash 100bb. ${story.pre} ${story.now} You're ${story.hero}.`;
+      return [{ fl: [sn, b1, 'Check'], hand: h, cards: c1, why: w1, say }, { fl: [sn, b2, 'Check'], hand: h, cards: c2, why: w2, say: `One change: same ${h}, same spot, a different flop. ${story.now}` }];
+    }
+    return [];
+  }
+  function pickPairs(c) {
+    const rnd = seeded(c.id), used = new Set(), F = { seat: pairSeat, stack: pairStack, board: pairBoard };
+    return c.pick.pairs.flatMap(k => F[k](rnd, used));
+  }
+  // ---------- board types: the BTN's flop bets after a BB check (100bb BTN vs BB), grouped by texture ----------
+  const TEX = [['paired', 'Paired boards'], ['mono', 'One-suit boards'], ['ahigh', 'Ace-high boards'], ['dry', 'Dry K, Q or J-high boards'], ['wet', 'Connected boards'], ['low', 'Low boards']];
+  function texOf(b) {
+    const cs = b.match(/../g), r = cs.map(x => RANKS.indexOf(x[0])).sort((x, y) => y - x), su = new Set(cs.map(x => x[1]));
+    if (new Set(r).size < 3) return 'paired'; if (su.size === 1) return 'mono'; if (r[0] === 12) return 'ahigh';
+    if (r[0] - r[2] <= 4) return 'wet'; return r[0] >= 9 ? 'dry' : 'low';
+  }
+  function boardSteps() {
+    const sp = FLD['100bb_BTN_BB_srp']; if (!sp) return [{ say: 'Board data is still loading. Try again in a moment.' }];
+    const g = {}; Object.entries(sp.boards).forEach(([b, v]) => { const n = v.Check; if (!n) return; const t = texOf(b), x = g[t] || (g[t] = { n: 0, bet: 0, big: 0, ex: b }); x.n++; x.bet += 100 - n.f[0]; x.big += n.f[n.f.length - 1]; });
+    const lines = TEX.filter(([k]) => g[k] && g[k].n >= 3).map(([k, name]) => { const x = g[k], bet = Math.round(x.bet / x.n), big = Math.round(x.big / x.n);
+      return { say: `${name} (like ${pretty(x.ex.match(/../g))}): the Button bets ${bet}% of its hands, ${big > bet / 2 ? 'mostly the big size (75% pot)' : 'mostly the small size (33% pot)'}.`, bet }; });
+    const top = lines.slice().sort((a, b) => b.bet - a.bet);
+    return [{ say: 'Cash 100bb. The Button opens, the BB calls, the BB checks the flop. How often should the Button bet?' }, { say: `It depends on the board. Here is what the solver does over ${Object.keys(sp.boards).length} flops.` },
+      ...lines.map(({ say }) => ({ say })), { say: `Most bets: ${top[0].say.split(' (')[0].toLowerCase()}. Fewest: ${top[top.length - 1].say.split(' (')[0].toLowerCase()}. Now some hands on these boards.` }];
+  }
   function chapterSteps(c) {
     const base = c.steps();
     if (!c.pick) return base;
+    if (c.pick.pairs) return [...base, ...pickPairs(c), { done: 1, say: '' }];   // side-by-side pairs: no recap, the pair is the lesson
     const hands = c.pick.fl ? pickFlop(c) : pickHands(c), recap = hands.splice(Math.max(0, hands.length - 3));
     return [...base, ...hands, { say: 'Recap time. Three more, no hints.', recap: 1 }, ...recap.map(x => Object.assign(x, { say: 'Recap: ' + x.say })), { done: 1, say: '' }];
   }
@@ -877,6 +960,12 @@
   function clearPlace() { (openPlace.rv || []).forEach(r => { try { r && r.cleanup(); } catch (e) {} }); openPlace.rv = []; $$('#place > .bgCv').forEach(c => c.remove()); }   // Rive rooms of the last place
   // the Rive rooms and characters of a place stop drawing while the place screen is hidden (they used to run on after you left)
   new MutationObserver(() => { const on = !$('#place').classList.contains('hidden'); (openPlace.rv || []).forEach(r => { try { r && (on ? r.play() : r.pause()); } catch (e) {} }); }).observe($('#place'), { attributes: true, attributeFilter: ['class'] });
+  // a Rive room behind the place screen (cleared with the place)
+  function placeBg(ab, layout, cls = '') {
+    const cv = document.createElement('canvas'); cv.className = 'bgCv ' + cls; $('#place').prepend(cv);
+    riveReady.then(() => { if (!window.rive || !document.body.contains(cv)) return; makeBg(cv, ab, layout || new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter })).then(r => { if (!r) return; if (!document.body.contains(cv)) return r.cleanup(); openPlace.rv.push(r); }); });
+    return cv;
+  }
   function openPlace(kind, from = 'home') {
     $('#place .topbar .icon').dataset.go = from;   // ‹ goes back where you came from (Range book -> Academy)
     $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'place')); current = 'place';
@@ -943,9 +1032,21 @@
     return { t, rain, snow: rain && (m === 11 || m < 2) };   // winter: it snows instead
   }
   const SV = { cam: W, vel: 0, drag: null, idx: 1, walk: null, M: mood() };
+  // the night sky canvas: made the first time a clear night is drawn, removed when the mood or the setting changes
+  function skyOn() {
+    const want = SV.M.t === 'night' && !SV.M.rain && opt('bg2') && window.makeBg;
+    if (!want) { if (SV.sky) { const k = SV.sky; SV.sky = null; if (k.r) k.r.cleanup(); k.cv.remove(); } return false; }
+    if (!SV.sky) {
+      const cv = document.createElement('canvas'); cv.id = 'streetSky'; $('#home').insertBefore(cv, $('#street')); SV.sky = { cv, r: null }; const k = SV.sky;
+      riveReady.then(() => window.rive && makeBg(cv, 'SkyBG', new rive.Layout({ fit: rive.Fit.Cover, alignment: rive.Alignment.TopCenter }))).then(r => { if (!r) return; if (SV.sky !== k) return r.cleanup(); k.r = r; if (current !== 'home') r.pause(); });
+    }
+    return true;
+  }
   function drawStreet() {
     const M = SV.M, dark = M.t === 'night' || M.t === 'dusk', [top, bot] = M.rain ? (dark ? ['#20263A', '#3A4258'] : M.snow ? ['#A9B6C4', '#E6EBF0'] : ['#7E8A96', '#B9C2CA']) : SKY[M.t];
-    const g = ctx.createLinearGradient(0, 0, 0, 640); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const sky = skyOn();   // clear night: the v2 Rive sky (V2_SkyBG, own canvas under this one) replaces the drawn sky, moon, clouds and skyline
+    if (sky) ctx.clearRect(0, 0, W, H); else { const g = ctx.createLinearGradient(0, 0, 0, 640); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (!sky) {
     if (M.t === 'night' && !M.rain) for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,253,248,${0.4 + 0.4 * Math.sin(T * 2 + i)})`; ctx.fillRect((i * 97 - SV.cam * 0.05) % W + (i * 97 - SV.cam * 0.05 < 0 ? W : 0), (i * 53) % 260, 2, 2); }
     if (!M.rain) { const sx = M.t === 'day' ? 320 : M.t === 'dawn' ? 60 : 300; circ(sx, M.t === 'day' ? 90 : 160, 26, M.t === 'night' ? '#F2EBD3' : M.t === 'dusk' ? '#FF9B6B' : '#FFE08A', 0); }
     // clouds drift slowly behind the skyline (plain shapes, no ink line: background stays clean)
@@ -958,6 +1059,7 @@
     if (!M.rain && M.t === 'night') { const p = (T % 19) / .9; if (p < 1) { const x = 300 - p * 190 + ((T / 19 | 0) % 3) * 30, y = 50 + p * 95; const g2 = ctx.createLinearGradient(x, y, x + 44, y - 22); g2.addColorStop(0, `rgba(255,253,248,${.9 * (1 - p)})`); g2.addColorStop(1, 'rgba(255,253,248,0)');   // a shooting star
       ctx.strokeStyle = g2; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 44, y - 22); ctx.stroke(); } }
     ctx.save(); ctx.translate(-SV.cam * 0.3 % 420, 0); ctx.globalAlpha = .55; for (let r = 0; r < 2; r++) { ctx.translate(r * 420, 0); skyline(600, dark ? '#1E2240' : '#8FA3B8'); } ctx.restore();
+    }
     ctx.fillStyle = '#C9C2B4'; ctx.fillRect(0, 640, W, 60); line([[0, 640], [W, 640]], 3); if (M.snow) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 642, W, 5); ctx.fillRect(0, 694, W, 6); } /* snow settles along the pavement */ ctx.fillStyle = dark ? '#2A2A33' : '#55565E'; ctx.fillRect(0, 700, W, H - 700);
     for (let i = -1; i < 9; i++) { const x = i * 80 - SV.cam % 80; ctx.fillStyle = '#E6E1D6'; ctx.fillRect(x, 770, 44, 6); }
     const vil = SV.fg && window.BC_VILLAGE;                              // fruit village (village.js): buildings are DOM, text and rain go on the layer above
@@ -1045,15 +1147,16 @@
         if (!SV.drag) { const tgt = SV.idx * W, v = (tgt - SV.cam) * Math.min(1, dt * 9); SV.vel = v; SV.cam += v; }
         if (now % 60000 < 20) SV.M = mood();
         c.setTransform(dpr, 0, 0, dpr, 0, 0); drawStreet(); passTick(dt, SV.cam - camWas); camWas = SV.cam;
+        if (SV.sky && SV.sky.r && SV.sky.off) { SV.sky.off = 0; SV.sky.r.play(); }
         if (SV.heroR && SV.heroOff) { SV.heroOff = 0; SV.heroR.play(); if (PS.p && PS.p.e.r && PS.p.st) PS.p.e.r.play(); }
-      } else { last = now; window.BC_VILLAGE && BC_VILLAGE.pause(); if (SV.heroR && !SV.heroOff) { SV.heroOff = 1; SV.heroR.pause(); if (PS.p && PS.p.e.r) PS.p.e.r.pause(); } }
+      } else { last = now; window.BC_VILLAGE && BC_VILLAGE.pause(); if (SV.sky && SV.sky.r && !SV.sky.off) { SV.sky.off = 1; SV.sky.r.pause(); } if (SV.heroR && !SV.heroOff) { SV.heroOff = 1; SV.heroR.pause(); if (PS.p && PS.p.e.r) PS.p.e.r.pause(); } }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   })();
   // review helper: the picked questions of every chapter that has them (tools/test/academy_picks.js prints them)
   const picks = async () => { await loadAll(); const out = []; for (const c of CHAPTERS.filter(x => x.pick)) { await loadFlop(c); out.push({ id: c.id, tab: c.tab || 0, name: c.name, qs: chapterSteps(c).filter(x => x.hand).map(x => ({ say: x.say, hand: x.hand, why: x.why, fl: x.fl })) }); } return out; };
-  window.BC_STORY = { openPlace, clearPlace, setMood: m => { SV.M = m; }, picks };
+  window.BC_STORY = { openPlace, clearPlace, placeBg, setMood: m => { SV.M = m; }, picks };
   const play = $('#play'), old = play.onclick;
   play.onclick = () => store.get().tut ? old() : startChapter(0);
 })();

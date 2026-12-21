@@ -222,6 +222,7 @@
     $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'place')); current = 'place';
     window.BC_STORY && BC_STORY.clearPlace();
     $('#plTitle').textContent = 'Range Lab';
+    if (opt('bg2') && window.BC_STORY && BC_STORY.placeBg) BC_STORY.placeBg('LabBG', null, 'labBg');   // the v2 lab room (telescope, range screens)
     $('#plBody').innerHTML = `<div id="lab"><div id="lbTop"><p class="fqSub">Loading…</p></div>
       <div id="lbMain"></div></div>`;
     L = Object.assign(L || {}, { edit: false, view: null });

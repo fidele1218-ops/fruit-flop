@@ -221,6 +221,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #street{position:absolute;inset:0;width:390px;height:844px;touch-action:none}
 #streetPass{position:absolute;left:0;top:0;width:390px;height:844px;overflow:hidden;pointer-events:none}#passSay{position:absolute;top:562px;transform:translate(-50%,-100%) scale(.6);opacity:0;background:#FFFDF8;border:2.5px solid #1B1A17;border-radius:14px;padding:3px 9px;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:2px 2px 0 #1B1A17;transition:opacity .15s,transform .2s}#passSay.show{opacity:1;transform:translate(-50%,-100%)}#passSay:after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-top-color:#1B1A17;border-bottom:0}#streetPass canvas{position:absolute;left:0;top:548px;width:104px;height:104px;visibility:hidden;will-change:transform}
 #streetHero{position:absolute;left:125px;top:540px;width:130px;height:130px;pointer-events:none;visibility:hidden;transform-origin:50% 100%}
+#streetSky{position:absolute;inset:0;width:390px;height:844px;pointer-events:none}
 #streetFg{position:absolute;inset:0;width:390px;height:844px;pointer-events:none;visibility:hidden}
 #home .topbar{position:relative;z-index:2;left:0;right:0;top:0;margin:12px 12px 0}
 #streetNav{position:absolute;left:10px;right:10px;bottom:18px;display:flex;gap:4px;justify-content:center;z-index:2}
@@ -471,3 +472,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbChips{display:flex;gap:6px}.lbChips button{flex:1;padding:6px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17;display:flex;flex-direction:column;align-items:center}
 .lbChips button small{font-size:12px;font-weight:600;color:#6E695E}.lbChips button.on{background:#1B1A17;color:#FFE08A}.lbChips button.on small{color:#E6E1D6}
 .lbIntro{margin:0;font-size:15px;line-height:1.35;text-align:center;color:#3A372F}
+/* Range Lab on the dark v2 lab room (only when the room is shown): light text, the grid and cards stay as they are */
+#place:has(.labBg){background:#101A2C}#place:has(.labBg) #plTitle{color:#FFE08A}
+#place:has(.labBg) :is(.lbIntro,.lbSay,.lbWho,.fqSub,.lbLine){color:#EDE8DC}

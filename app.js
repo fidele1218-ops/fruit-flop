@@ -230,7 +230,7 @@ const riveReady = Promise.all([loadJS('lib/rive.js'), castRiv]).then(([, b]) => 
 const b64buf = name => loadJS(name + '.js').then(() => { const k = name.toUpperCase() + '_RIV', s = atob(window[k] || ''); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); window[k] = null; return u.length ? u.buffer : null; });
 let bg2P = null;
 const bg2Buf = () => bg2P || (bg2P = fetch('bg2.riv').then(x => x.ok && !/text|html/.test(x.headers.get('content-type') || '') ? x.arrayBuffer() : null).then(b => b && new Uint8Array(b, 0, 4).join() === '82,73,86,69' ? b : b64buf('bg2')).catch(() => b64buf('bg2')));
-const V2 = { CasinoBG: 'V2_CasinoBG', TourneyBG: 'V2_TourneyBG', AcademyBG: 'V2_AcademyBG', N_MuseumWall: 'V2_GalleryBG' };
+const V2 = { CasinoBG: 'V2_CasinoBG', TourneyBG: 'V2_TourneyBG', AcademyBG: 'V2_AcademyBG', N_MuseumWall: 'V2_GalleryBG', LabBG: 'V2_LabBG', SkyBG: 'V2_SkyBG' };   // LabBG and SkyBG exist only in v2
 const v2Name = ab => !opt('bg2') ? null : /^N_BG_/.test(ab) ? ab.replace('N_BG_', 'V2_BG_') : V2[ab] || null;
 // a room background: the v2 artboard when there is one, else the old cast.riv artboard
 function makeBg(canvas, ab, layout) {
