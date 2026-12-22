@@ -146,11 +146,20 @@ function fit() {
   st.style.transform = `translateX(-50%) scale(${s})`;
 }
 addEventListener('resize', fit); fit(); setTimeout(fit, 300);
-setInterval(() => {   // the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy...)
+// the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy...); in the store app the status bar
+// takes the colour at the top of the screen (12-22: a paper-coloured strip showed above dark screens)
+const colAt = (x, y) => { let e = document.elementFromPoint(x, y);
+  while (e && e !== document.body) { const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) return bg; e = e.parentElement; }   // opaque colours only (see-through ones are rgba)
+  return 'rgb(243, 238, 228)'; };
+let barCol = '';
+setInterval(() => {
   if (document.hidden) return;
-  const r = $('#stage').getBoundingClientRect(); let e = document.elementFromPoint(r.left + 2, r.top + r.height / 2), col = '';
-  while (e && e !== document.body) { const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) { col = bg; break; } e = e.parentElement; }   // opaque colours only (see-through ones are rgba)
-  col = col || '#F3EEE4'; if (document.documentElement.style.backgroundColor !== col) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = col;
+  const r = $('#stage').getBoundingClientRect(), col = colAt(r.left + 2, r.top + r.height / 2);
+  if (document.documentElement.style.backgroundColor !== col) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = col;
+  const SB = NATIVE && Capacitor.Plugins && Capacitor.Plugins.StatusBar, top = SB && colAt(r.left + r.width / 2, r.top + 2);
+  if (!SB || top === barCol) return;
+  barCol = top; const [R, G, B] = top.match(/\d+/g).map(Number), hex = '#' + [R, G, B].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  SB.setBackgroundColor({ color: hex }).catch(() => {}); SB.setStyle({ style: R * .3 + G * .59 + B * .11 < 140 ? 'DARK' : 'LIGHT' }).catch(() => {});   // DARK = light icons
 }, 500);
 
 // ---------- sound ----------
@@ -391,11 +400,18 @@ $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 const BACK = { place: '#place .topbar .icon', academy: '#acBack', tut: '#tutSkip', lobby: '#lobby [data-go]', table: '#leave' };
 let backArmed = false;
 const armBack = () => { if (!backArmed && BACK[current]) { history.pushState({ bc: 1 }, ''); backArmed = true; } };
-addEventListener('popstate', () => {
-  backArmed = false;
-  if (!$('#settings').classList.contains('hidden')) $('#closeSet').click(); else if (BACK[current]) $(BACK[current]).click();
-  armBack();
-});
+// one back step: an open sheet or pop-up closes first; the table entry scene cannot be skipped (user 12-22). false = nothing left (the street)
+function sysBack() {
+  if ($('#ent')) return true;
+  const pop = $('.soonPop'); if (pop) { pop.remove(); return true; }
+  for (const [sh, btn] of [['#settings', '#closeSet'], ['#proSheet', '#proClose']]) if (!$(sh).classList.contains('hidden')) { $(btn).click(); return true; }
+  if (!$('#range').classList.contains('hidden')) { $('#range').classList.add('hidden'); return true; }
+  if (BACK[current]) { $(BACK[current]).click(); return true; }
+  return false;
+}
+addEventListener('popstate', () => { backArmed = false; sysBack(); armBack(); });
+// store app: Android's back button goes through the Capacitor App plugin (without it the app closes at once); only the street closes the app
+{ const A = NATIVE && Capacitor.Plugins && Capacitor.Plugins.App; if (A) A.addListener('backButton', () => { if (!sysBack()) A.exitApp(); }); }
 { const mo = new MutationObserver(() => setTimeout(() => { armBack(); paintJuice(); })); $$('.screen').forEach(s => mo.observe(s, { attributes: true, attributeFilter: ['class'] })); }   // screens only
 
 // ---------- home ----------

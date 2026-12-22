@@ -414,7 +414,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .acStep.s-lock .acCh{opacity:.55}.acStep.s-lock .acCh em{color:#D8CFBF}
 .acStep.s-cur .acCh b{width:84px;height:66px;font-size:26px;background:#FF5A36;color:#FFFDF8;animation:lbPulse 1.4s ease-in-out infinite}
 .acStep.s-cur .acCh em{font-size:17px}
-.acCur{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px;width:230px;text-align:center}.acCur small{color:#FFF4D6;font-weight:600;font-size:14px;text-shadow:0 2px 0 rgba(0,0,0,.6)}.acCur .pill{padding:8px 22px}
+.acCur{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px;width:230px;text-align:center}.acCur small{color:#FFF4D6;font-weight:600;font-size:14px;line-height:1.3;padding:5px 12px;border-radius:12px;background:rgba(27,26,23,.82)}.acCur .pill{padding:8px 22px}
 .acLab{font-size:13px;font-weight:800;color:#B8F08F;text-shadow:0 2px 0 rgba(0,0,0,.6);min-height:4px}
 #acRv{position:absolute;left:4px;top:34px;width:104px;height:104px;pointer-events:none}
 #place>.bgCv.plHost{inset:auto;right:-6px;top:70px;width:100px;height:100px;z-index:2}
