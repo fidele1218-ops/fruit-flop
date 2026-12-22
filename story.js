@@ -92,7 +92,7 @@
     sayTut(st.say || st.q || st.choice || (st.rg ? `${st.label}. Red squares are the hands played, half-red ones sometimes.` : ''));
     if (TS) tutFire(st.q || st.choice ? (TS % 2 ? 'lean' : 'tilt') : /\?\s*$/.test(st.say || '') ? 'sus' : /!/.test(st.say || '') ? ['wow', 'raise', 'laugh'][TS % 3] : ['nod', 'lookR', 'smug', 'nod', 'lookL', 'wink'][TS % 6], 260);   // the teacher acts each line: leans in for a question, livens up on a '!'
     $('#tutDots').innerHTML = `<i style="width:${Math.round((TS + 1) / STEPS.length * 100)}%"></i>`;
-    $('#tutNext').classList.toggle('hidden', !!(st.q || st.choice)); $('#tutNext').textContent = 'NEXT';
+    $('#tutNext').classList.toggle('hidden', !!(st.q || st.choice || st.kuhn)); $('#tutNext').textContent = 'NEXT';
     if (st.grid) {
       const u = findSpot('UTG', []), b = findSpot('BTN', PF);
       body.innerHTML = `<div class="tGrids">${gridHTML(u, 'UTG opens ' + u.tot[1] + '%')}${gridHTML(b, 'BTN opens ' + b.tot[1] + '%')}</div><div class="tLegend"><span>Pairs: diagonal</span><span>Suited: top-right</span><span>Offsuit: bottom-left</span></div>`; return;
@@ -106,6 +106,7 @@
       if (st.choice) $$('#tutBody .act').forEach(b => b.onclick = () => choose(st, +b.dataset.k));
       return;
     }
+    if (st.kuhn) return paintKuhn(st);
     if (st.draw) return paintDraw(st);
     if (st.nr) return paintNR(st);
     if (!st.ring && !st.grid && !st.moves && !st.names && st.depth === undefined && st.ladder === undefined) { body.innerHTML = '<div class="tBook">📖</div>'; return; }
@@ -126,6 +127,37 @@
       if (st.q) $$('#tutBody .tSeat').forEach(s => s.onclick = () => askPick(st, s));
       return;
     }
+  }
+  // ---------- Kuhn poker (J, Q, K): you act second, the teacher plays the first player's solution (bets J 1/6, K 1/2; calls with Q 1/2) ----------
+  function paintKuhn(st) {
+    const k = st.k || (st.k = { n: 0, chips: 0, jb: [0, 0], qc: [0, 0] }), body = $('#tutBody');
+    const kc = (c, up = 1) => up ? card(c + { J: '♠', Q: '♥', K: '♦' }[c]) : '<div class="tCard back"><b>?</b><i></i></div>';
+    if (k.n >= st.kuhn) {   // the summary: your mix next to the solution's
+      const of = ([a, n]) => n ? `${a} of ${n}` : 'never came up';
+      sayTut(`Done: ${k.chips >= 0 ? '+' : ''}${k.chips} chips. J after my check, you bet ${of(k.jb)} (solution: 1 in 3). Q facing my bet, you called ${of(k.qc)} (solution: 1 in 3).`);
+      body.innerHTML = '<div class="tBook">♟</div>'; $('#tutNext').classList.remove('hidden'); return;
+    }
+    const d = ['J', 'Q', 'K'].sort(() => Math.random() - 0.5), [op, me] = d, R = { J: 0, Q: 1, K: 2 }, win = R[me] > R[op];
+    const oppBets = Math.random() < { J: 1 / 6, Q: 0, K: 1 / 2 }[op];
+    const show = (txt, delta) => {
+      k.chips += delta; k.n++;
+      body.innerHTML = `<div class="tKuhn"><div>Me ${kc(op)}</div><div>You ${kc(me)}</div></div><p class="tKuhnR ${delta > 0 ? 'up' : 'dn'}">${txt} ${delta > 0 ? '+' : ''}${delta}</p><div class="tActs"><button class="act" id="kNext">${k.n >= st.kuhn ? 'See how you did' : 'Next hand'}</button></div>`;
+      $('#kNext').onclick = () => { sfx('tap'); paintKuhn(st); };
+    };
+    // a decision counts as right unless the solution never makes it (the K always bets and calls, the J never calls, the Q never bets); the mixed ones are always fine
+    const grade = ok => { score[1]++; if (ok) score[0]++; };
+    const ask = (q, a, b, fa, fb) => {
+      body.innerHTML = `<div class="tKuhn"><div>Me ${kc(op, 0)}</div><div>You ${kc(me)}</div></div><div class="tActs">${[a, b].map((x, i) => `<button class="act" data-i="${i}">${x}</button>`).join('')}</div>`;
+      sayTut(`Hand ${k.n + 1} of ${st.kuhn}. ${q}`);
+      $$('#tutBody .act').forEach(x => x.onclick = () => { sfx('tap'); (+x.dataset.i ? fb : fa)(); });
+    };
+    if (oppBets) ask('I bet 1 chip.', 'Call', 'Fold',
+      () => { if (me === 'Q') { k.qc[0]++; k.qc[1]++; } grade(me !== 'J'); show(win ? `You call. My ${op}: you win.` : `You call. My ${op}: I win.`, win ? 2 : -2); },
+      () => { if (me === 'Q') k.qc[1]++; grade(me !== 'K'); show('You fold.', -1); });
+    else ask('I check.', 'Check', 'Bet 1',
+      () => { if (me === 'J') k.jb[1]++; grade(me !== 'K'); show(win ? `Showdown. My ${op}: you win.` : `Showdown. My ${op}: I win.`, win ? 1 : -1); },
+      () => { if (me === 'J') { k.jb[0]++; k.jb[1]++; } grade(me !== 'Q'); const call = op === 'K' || (op === 'Q' && Math.random() < 0.5);
+        show(call ? `I call with the ${op}: ${win ? 'you win' : 'I win'}.` : 'I fold.', call ? (win ? 2 : -2) : 1); });
   }
   function verdict(ok, why, extra = '') {
     sfx(ok ? 'good' : 'bad'); buzz(ok ? 15 : 60); tutFire(ok ? ['correct', 'nod', 'wink'][score[1] % 3] : ['shake', 'wrong', 'sus'][score[1] % 3], 150);
@@ -270,7 +302,8 @@
         { say: 'Small blind: only the BB is left, but you play every street out of position. Raise or fold.' }] },
     { id: 'vsopen', name: 'Facing an open', sub: 'Call, 3-bet or fold behind a raise',
       steps: () => [B[13], { say: 'In the BB you already paid 1, so you defend a lot. In the SB you play out of position: 3-bet or fold.', ring: { dealer: 1, hl: ['SB', 'BB'], blinds: 1 } },
-        { say: 'In position (HJ, CO, BTN) a call invites a squeeze from the blinds. Mostly 3-bet or fold.' }, { say: 'Bluff with hands just below your calls, like A5s. Not AJo: it hates a 4-bet.' }, R('BTN', OP('CO', 'BTN'), 100, 0, 'BTN vs CO plays')] },
+        { say: 'In position (HJ, CO, BTN) a call invites a squeeze from the blinds. Mostly 3-bet or fold.' }, { say: 'Bluff with hands just below your calls, like A5s. Not AJo: it hates a 4-bet.' }, R('BTN', OP('CO', 'BTN'), 100, 0, 'BTN vs CO plays'),
+        { say: 'Someone opens, someone just calls. The caller is capped: with a monster they would have 3-bet.' }, { say: 'Squeeze: 3-bet big. Two players have to fold, but the dead money is bigger too.' }] },
     { id: 'bbdef', name: 'BB defense', sub: 'You already paid 1: the price is good',
       steps: () => [{ say: 'In the BB you already paid 1 and nobody acts after you. That makes the price to call small.' },
         { say: 'Against a wide Button or SB, defend a lot. Against UTG the range is strong: junk folds, even at a good price.' },
@@ -292,12 +325,9 @@
       { nr: [l, 3, ['CO']], say: 'CO opens to 2.5. Red: every hand CO opens.' },
       { nr: [l, 4, ['CO', 'BTN']], say: 'You 3-bet from the Button. Your range is small and strong.' },
       { nr: [l, 7, ['CO', 'BTN']], say: 'CO calls. Crossed out: hands CO folds or 4-bets. The best hands 4-bet, so what calls is narrow and has no AA or KK.' }]; } },
-    { id: 'squeeze', tab: 1, name: 'Squeeze', sub: 'An open and a caller in front',
-      steps: () => [{ say: 'Someone opens, someone just calls. The caller is capped: with a monster they would have 3-bet.' }, { say: 'Squeeze: 3-bet big. Two players have to fold, but the dead money is bigger too.' }] },
-    { id: 'cold4', tab: 1, name: 'Cold 4-bet', sub: 'Open plus 3-bet before you',
-      steps: () => [{ say: 'An open and a 3-bet before you act. Two strong ranges. Most hands are a fold, even pretty ones.' }, { say: 'Keep the very best. 4-bet them, or call a few in position.' }] },
-    { id: 'jam', tab: 1, name: 'Facing a 4-bet', sub: 'Fold, call or shove, and why blockers matter',
-      steps: () => [{ say: 'You 3-bet. They came back with a 4-bet. Now the pot is big and stacks are getting short.', ladder: 3 },
+    { id: 'jam', tab: 1, name: 'Facing a 4-bet', sub: '4-bets, cold 4-bets, and why blockers matter',
+      steps: () => [{ say: 'An open and a 3-bet before you act. Two strong ranges. Most hands are a fold, even pretty ones.' }, { say: 'Keep the very best. 4-bet them, or call a few in position. That is a cold 4-bet.' },
+        { say: 'You 3-bet. They came back with a 4-bet. Now the pot is big and stacks are getting short.', ladder: 3 },
         { say: 'Holding an ace means they hold fewer aces: fewer AA and AK. That is a blocker.' },
         { say: 'Aces and kings go all-in. A few small aces shove too: the ace blocks their best hands. AQo and KQo look strong but are crushed by a 4-bet range.' }] },
     { id: 'short', tab: 1, name: 'Short stacks: 3-bet = shove', sub: '20-40bb cash: shove, call a shove, or fold',
@@ -307,15 +337,56 @@
     // Tourney: 4-40bb, BB ante
     { id: 't_ante', tab: 2, name: 'The ante: a cheaper price', sub: 'More dead money, wider opens and defense',
       steps: () => [{ say: 'Tournament: the BB posts 1 blind plus 1 ante. The pot starts at 2.5, not 1.5.' }, { say: 'More to win before the flop: open wider. The BB gets a huge price against a small open: defend much wider than in cash.' }, R('BTN', FT('BTN'), 25, 'tourney', 'BTN opens, 25bb'), R('BB', OP('BTN', 'BB'), 25, 'tourney', 'BB vs BTN, 25bb')] },
-    { id: 't_push', tab: 2, name: 'Push or fold', sub: '4 to 10bb: shove or fold',
-      steps: () => [{ say: 'Under about 12bb: shove or fold. A small raise gives them a cheap re-shove.', depth: 3 }, { say: 'The later your seat, the fewer players can wake up with a hand. Shove wider.' }, R('BTN', FT('BTN'), 8, 'tourney', 'BTN shoves 8bb'), R('CO', FT('CO'), 10, 'tourney', 'CO plays 10bb')] },
-    { id: 't_call', tab: 2, name: 'Calling a shove', sub: 'Tighter than shoving',
-      steps: () => [{ say: 'Calling needs a better hand than shoving. A shove can win when they fold. A call never can.' }, R('BB', [...FT('BTN'), 'BTN:All-in 8', 'SB:Fold'], 8, 'tourney', 'BB calls BTN 8bb')] },
+    { id: 't_push', tab: 2, name: 'Push or fold', sub: '4 to 10bb: shove, fold, or call a shove',
+      steps: () => [{ say: 'Under about 12bb: shove or fold. A small raise gives them a cheap re-shove.', depth: 3 }, { say: 'The later your seat, the fewer players can wake up with a hand. Shove wider.' }, R('BTN', FT('BTN'), 8, 'tourney', 'BTN shoves 8bb'), R('CO', FT('CO'), 10, 'tourney', 'CO plays 10bb'),
+        { say: 'Calling needs a better hand than shoving. A shove can win when they fold. A call never can.' }, R('BB', [...FT('BTN'), 'BTN:All-in 8', 'SB:Fold'], 8, 'tourney', 'BB calls BTN 8bb')] },
     { id: 't_limp', tab: 2, name: 'The SB limp game', sub: 'SB completes, BB checks or raises',
       steps: () => [{ say: 'Folded to the SB with an ante. Completing costs 0.5 into a 2.5 pot. Cheap.' }, { say: 'So the solver limps a lot here. Strong hands limp too, so the limp is not weak.' }, R('SB', FT('SB'), 25, 'tourney', 'SB plays 25bb'),
         { say: 'In the BB against a limp you can check for free. Raise strong hands and some weak ones. Shorter stacks: the raise becomes a shove.' }] },
     { id: 't_shove', tab: 2, name: 'Shove at 15-25bb', sub: 'Open-shove, or re-shove over an open',
       steps: () => [{ say: 'From about 25bb down, late seats start to shove instead of raise.' }, { say: 'Someone opens? A re-shove wins their open plus the blinds and ante, no flop needed. Too good to fold, too weak to call: shove.' }, R('BTN', FT('BTN'), 15, 'tourney', 'BTN plays 15bb')] },
+    // Game Theory (user 12-22): famous problems, each tied back to poker. Numbers: Nagel 1995, Politiken 2005, Palacios-Huerta 2003, Kuhn 1950 (docs: Wikipedia pages of each game)
+    { id: 'gt_pd', tab: 8, name: "Prisoner's dilemma", sub: 'Why the best move for you can be worse for both', steps: () => [
+      { say: 'Two suspects, questioned in separate rooms. Both stay silent: 1 year each. Both betray: 5 years each. One betrays, the other stays silent: the traitor walks free, the silent one gets 10.' },
+      { choice: 'The other one stays silent. What is better for you?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 0 years instead of 1.' },
+      { choice: 'The other one betrays. What is better for you now?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 5 years instead of 10. Whatever they do, betraying is better for you.' },
+      { say: 'So both betray and both get 5 years, though silence would give both 1. That is a Nash equilibrium: nobody gains by changing alone, even when everybody could do better together.' },
+      { say: 'When the game repeats, things change. In Robert Axelrod\'s computer tournaments around 1980, the winner was Tit for Tat: be nice first, then copy what the other did last time.' },
+      { say: 'Poker link: a solver plays the equilibrium. It never trusts you to be nice, and it cannot be exploited by any change you make alone.' }] },
+    { id: 'gt_23', tab: 8, name: 'Guess 2/3 of the average', sub: 'How many steps ahead do people think?', steps: () => [
+      { say: 'Everyone picks a number from 0 to 100. The winner is closest to two thirds of the average.' },
+      { choice: 'If everyone picked at random, the average would be about 50. What would you pick?', opts: ['50', '33', '22', '0'], ans: 1, why: 'Two thirds of 50 is about 33. But others can think that too...' },
+      { choice: 'If everyone thinks one step and picks 33, what wins?', opts: ['33', '22', '11', '0'], ans: 1, why: 'Two thirds of 33 is 22. Each step lowers the number again.' },
+      { choice: 'Fully rational players keep going. Where does it end?', opts: ['22', '10', '1', '0'], ans: 3, why: 'Only 0 survives every step. Two thirds of 0 is 0: the equilibrium.' },
+      { say: 'Real people stop early. In Rosemarie Nagel\'s 1995 experiments the first guesses averaged around 36. In a 2005 Danish newspaper contest with 19,196 players the average was 33, so about 22 won. Zero lost.' },
+      { say: 'Poker link: the equilibrium is the safe answer, but the winning answer depends on how many steps your opponents really think. Against real players, play one step ahead of them, not ten.' }] },
+    { id: 'gt_pk', tab: 8, name: 'Penalty kicks', sub: 'Mixing so the keeper cannot guess', steps: () => [
+      { say: 'A penalty: the kicker picks a side, the keeper dives at the same moment. Always the same side? The keeper learns it.' },
+      { choice: 'When is a kicker\'s mix of sides perfect?', opts: ['Always the stronger side', 'Half and half', 'When both sides score equally often'], ans: 2, why: 'If one side scored more, the keeper would dive there more. Balanced = both sides pay the same.' },
+      { say: 'Ignacio Palacios-Huerta studied about 1,400 professional penalties (2003). Kicks to the natural side scored about 82.7%, to the other side about 81%: statistically the same. The pros mix like the theory says.' },
+      { say: 'Poker link: a bluff and a value bet from the same spot should earn the same. If your bluffs never work, opponents learned your side. Mix, and make each choice pay the same.' }] },
+    { id: 'gt_chicken', tab: 8, name: 'The game of chicken', sub: 'Who blinks first?', steps: () => [
+      { say: 'Two drivers race at each other. Swerve and you are the chicken. Nobody swerves and both crash. One swerves: the other wins.' },
+      { choice: 'You KNOW the other driver will never swerve. Your best move?', opts: ['Drive on', 'Swerve'], ans: 1, why: 'A crash is the worst result. Against a sure non-swerver, swerving is best.' },
+      { say: 'So the one who commits first wins: throw the steering wheel out of the window, and the other must swerve.' },
+      { say: 'Poker link: the tournament bubble. Two big stacks both lose a lot by clashing. The one who shoves first puts the other in the chicken seat: call and risk busting, or fold.' },
+      { choice: 'Bubble, you and another big stack. Who is under more pressure?', opts: ['The one who shoves first', 'The one who must call'], ans: 1, why: 'Calling risks the whole stack near the money. Shoving first hands that risk to the other player.' }] },
+    { id: 'gt_ult', tab: 8, name: 'The ultimatum game', sub: 'Fair, or rational?', steps: () => [
+      { say: 'You get 100 coins and offer some to another player. If they accept, you both keep the split. If they refuse, nobody gets anything.' },
+      { choice: 'A purely money-minded responder is offered 1 coin. Accept?', opts: ['Accept', 'Refuse'], ans: 0, why: '1 coin beats 0 coins. In theory any offer above 0 is accepted.' },
+      { say: 'Real people are different. In experiments since Güth (1982), most offers are 40 to 50%, and low offers are often refused, even at a cost.' },
+      { say: 'Poker link: theory tells you what an unexploitable player does. Real players also play with feelings: tilt, pride, revenge calls. Equilibrium first, then notice how real people leave it.' }] },
+    { id: 'gt_kuhn', tab: 8, name: 'J-Q-K poker', sub: 'Three cards, and why even the jack must bluff', steps: () => [
+      { say: 'Kuhn poker (1950): a deck of only J, Q and K. Two players put in 1 chip each and get one card. High card wins.' },
+      { say: 'The first player checks or bets 1 chip. After a check, the second player can check or bet. Facing a bet: call or fold.' },
+      { choice: 'You are second and hold the K. They bet. Call or fold?', opts: ['Call', 'Fold'], ans: 0, why: 'The K always wins at showdown. Always call, always bet when checked to.' },
+      { choice: 'You hold the J and they check. If you NEVER bet the J, what happens?', opts: ['Nothing changes', 'Your bets only mean K: they fold everything but a K'], ans: 1, why: 'Then your bets are never called by worse. You need some J bets so your K still gets paid.' },
+      { say: 'The solution: second player, after a check, bets the J 1 time in 3 and checks the Q. Facing a bet, calls the Q 1 time in 3. The first player loses 1/18 of a chip per hand even playing perfectly.' },
+      { kuhn: 8, say: 'Your turn: 8 hands against me. I play the solution. Mix like it does.' }] },
+    // Player Types (user 12-22): coming soon
+    { id: 'pt_station', tab: 9, soon: true, name: 'The calling station', sub: 'Calls too much: value bet, never bluff' },
+    { id: 'pt_nit', tab: 9, soon: true, name: 'The nit', sub: 'Too tight: steal their blinds, fold to their raises' },
+    { id: 'pt_maniac', tab: 9, soon: true, name: 'The maniac', sub: 'Too aggressive: let them bluff, call down lighter' },
     // Drills
     { id: 'book', tab: 3, name: 'Range book', sub: 'Every seat\'s opening range', open: () => openPlace('book', 'academy') },
     { id: 'draw', tab: 3, name: 'Draw the range', sub: 'Paint each seat\'s opens', steps: () => drawSteps('Paint every hand you would open.', ['UTG', 'HJ', 'CO', 'BTN', 'SB'].map(p => ({ draw: p, say: `${p}. Folded to you.` }))) },
@@ -346,15 +417,15 @@
   // finished ones replay free, the rest wait. Developer mode / Pro: every stone open.
   function drawAcademy() {
     const p = prog(), all = unlocked(), tab = drawAcademy.tab || 0; let num = 0, cur = -1;
-    $('#acTabs').innerHTML = TABS.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${t}</button>`).join('');
+    $('#acTabs').innerHTML = TABS.map(([, t, ic, col, soon], k) => `<button class="${k === tab ? 'on' : ''}${soon ? ' soon' : ''}" data-t="${k}" style="--c:${col}"><i>${ic}</i><span>${t}</span></button>`).join('');
     $$('#acTabs button').forEach(b => b.onclick = () => { sfx('tap'); drawAcademy.tab = +b.dataset.t; drawAcademy(); hostFire('academy', ['lean', 'lookL', 'nod'][b.dataset.t % 3]); });
     const X = [0, 62, 0, -62];
     $('#acList').innerHTML = `<div class="acPath">${CHAPTERS.map((c, i) => {
-      if ((c.tab || 0) !== tab) return '';
+      if (!TABS[tab][0].includes(c.tab || 0)) return '';
       const r = p[c.id], done = r >= AC_PASS, st = c.soon ? 'lock' : c.open || done ? 'done' : cur < 0 ? (cur = i, 'cur') : all ? 'open' : 'lock';
       const x = X[num % 4]; num++;
       return `<div class="acStep s-${st}" style="--x:${x}px"><button class="acCh${st === 'lock' ? ' lock' : ''}${done ? ' done' : ''}" data-i="${i}" data-s="${st}"><b>${c.open ? '📖' : num}</b><em>${c.name}</em></button>
-        ${st === 'cur' ? `<div class="acCur"><small>${c.sub}</small><button class="pill hot" data-go="${i}">Start${isPro() ? '' : ' · 🧃 1'}</button></div>` : `<div class="acLab">${done && !c.open ? '★ ' + r + '%' : ''}</div>`}</div>`;
+        ${st === 'cur' ? `<div class="acCur"><small>${c.sub}</small><button class="pill hot" data-go="${i}">Start${isPro() ? '' : ' · 🧃 1'}</button></div>` : `<div class="acLab">${c.soon ? 'Coming soon' : done && !c.open ? '★ ' + r + '%' : ''}</div>`}</div>`;
     }).join('')}</div>`;
     const run = (i, st) => {
       const c = CHAPTERS[i];
@@ -380,7 +451,9 @@
   window.BC_HOST = (k, t) => hostFire(k, t);
   $('#gymTabs').addEventListener('click', () => hostFire('lobby', ['nod', 'sig', 'wink'][Date.now() % 3]));
   function openAcademy() { $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'academy')); current = 'academy'; loadData('academy').then(a => { addGen(a); drawAcademy(); setTimeout(loadAll, 800); }); }   // the list needs only academy.json; solver data follows in the background
-  const TABS = [[0, 'Basics'], [7, 'Rules'], [6, 'Math'], [1, 'Advanced'], [2, 'Tourney'], [5, 'ICM'], [4, 'Postflop'], [3, 'Drills']];
+  // the shelf (user 12-22: tabs looked too plain): one book per part, [chapter tab ids, name, icon, cover colour, coming soon]. ICM joined Tourney.
+  const TABS = [[[0], 'Basics', '📘', '#3F7FD9'], [[1], 'Advanced', '🧠', '#8A5BC7'], [[2, 5], 'Tourney', '🏆', '#E0A93A'], [[4], 'Postflop', '🃏', '#2F8F5B'], [[8], 'Game Theory', '♟', '#1B1A17'],
+    [[6], 'Math', '➗', '#E5304C'], [[7], 'Rules', '📜', '#B5653A'], [[3], 'Drills', '🎨', '#2C8C9E'], [[9], 'Player Types', '🎭', '#7E7A70', 1]];
   // generated chapters (tools/app/build_academy.py -> data/academy.json): steps are plain data, picks are declarative
   const addGen = list => { if (CHAPTERS.gen) return; CHAPTERS.gen = 1; list.forEach(c => { const st = c.steps; c.steps = () => st.map(x => Object.assign({}, x)); CHAPTERS.push(c); }); };
   const loadAll = () => Promise.all([loadData('cash'), loadData('tourney'), loadData('eq'), loadData('icm'), loadData('academy')]).then(([d, e, q, i, a]) => { spots = d; tspots = e; EQ = q; ispots = i; addGen(a); });
@@ -777,8 +850,16 @@
     { name: 'Casino', ri: 'casino', ic: '🎰', go: () => { window.LOBBY = store.get().gym || 'cash'; $('#play').click(); } },   // Cash + Tournament tables inside (user 12-17)
     { name: 'The Bar', ri: 'bar', ic: '🍺', go: () => spendJuice(() => openPlace('bar')) },
     { name: 'Gallery', ri: 'museum', ic: '🖼', go: () => openPlace('museum') },
-    { name: 'Range Lab', short: 'Lab', ic: '🧪', go: () => window.BC_LAB && BC_LAB.open() }
+    { name: 'Range Lab', short: 'Lab', ic: '🧪', go: () => window.BC_LAB && BC_LAB.open() },
+    { name: 'The Tower', short: 'Tower', ic: '🗼', go: () => soon('The Tower', 'Fruit Duel: climb floor by floor and beat each fruit heads-up. The watermelon waits at the top.') },   // coming soon (user 12-22)
+    { name: 'Fruit Cup', short: 'Cup', ic: '🏆', go: () => soon('Fruit Cup', 'A whole tournament against five fruits: blinds go up, players bust, the last one standing lifts the cup.') }
   ];
+  // a building that is not open yet: a card that says so, tap anywhere to close
+  function soon(name, text) {
+    sfx('pop'); const el = document.createElement('div'); el.className = 'soonPop';
+    el.innerHTML = `<div><small>COMING SOON</small><b>${name}</b><p>${text}</p><button class="pill hot">OK</button></div>`;
+    el.onclick = () => { sfx('tap'); el.remove(); }; $('#stage').appendChild(el);
+  }
   function enterPlace(i, door) {
     if (SV.walk) return; sfx('tap'); buzz(10);
     if (PLACES[i].ri === 'casino') { door = door || store.get().gym || 'cash'; store.set({ gym: door }); }   // the casino has two doors (Cash, Tourney): the peach walks to the one you tapped (or used last) and goes in

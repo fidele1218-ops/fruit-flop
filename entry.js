@@ -1,5 +1,5 @@
 // table entry scenes: the watermelon dealer opens every table in its own room, with its own entrance, prop, guests and line.
-// Replaces playCut() from app.js (same contract: returns a promise that resolves when the scene is over). First visit 2.6s, later 1.5s, tap skips.
+// Replaces playCut() from app.js (same contract: returns a promise that resolves when the scene is over). First visit 2.6s, later 1.5s; taps do not skip it (user 12-22).
 (() => {
   const css = document.createElement('style');
   css.textContent = `#ent{position:absolute;inset:0;z-index:70;overflow:hidden;background:#1B1A17;transition:opacity .25s}#ent.bye{opacity:0}#ent canvas{position:absolute}#ent .eBg{left:0;top:0;width:390px;height:844px}
@@ -69,7 +69,7 @@
     const end = () => { if (over) return; over = true; clearTimeout(tm); store.set({ ents: Object.assign(store.get().ents || {}, { [T.id]: 1 }) }); el.classList.add('bye'); done(); setTimeout(() => { all.forEach(r => { try { r.cleanup(); } catch (e) {} }); el.remove(); }, 260); };
     const add = (ab, cls, box, trig, at, host = el) => { const c = document.createElement('canvas'); c.className = cls; if (box) c.style.cssText = box; host.appendChild(c);
       return makeRive(c, ab, 'State Machine 1', true).then(r => { if (!r) return; all.push(r); if (over) return r.cleanup(); stand(r); if (trig) [].concat(trig).forEach((t, i) => setTimeout(() => over || fire(r, t), at + i * 850)); if (ab === 'F_Dealer') setTimeout(() => over || fire(r, 'talk2'), at + 250); }); };   // a second mood is a second beat (seen on the longer first visit)
-    document.getElementById('stage').appendChild(el); el.onclick = end; tm = setTimeout(end, 4500);   // safety net
+    document.getElementById('stage').appendChild(el); tm = setTimeout(end, 4500);   // safety net
     const bg = el.querySelector('.eBg');
     Promise.all([makeBg(bg, own ? 'N_BG_' + own : 'TableBG').then(r => r && (all.push(r), over && r.cleanup())), add('F_Dealer', 'eD ' + s.d, '', s.m || ['sig', 'raise'], 800, el.querySelector('.eP')),
       ...s.g.map(([n, side, y, w, t], i) => add(n, 'eG ' + side, `${side === L ? 'left' : 'right'}:-22px;top:${y}px;width:${w}px;height:${w}px;--a:${.45 + i * .1}s`, ['walk'].concat(t || 'think'), 150))   // they walk in (the slide ends at about 1 s), then play

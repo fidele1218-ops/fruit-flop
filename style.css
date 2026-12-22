@@ -211,8 +211,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tOdds{display:flex;gap:8px;justify-content:center;margin:4px 0}.tOdds span{border:2px solid #1B1A17;border-radius:10px;padding:2px 10px;font-size:14px;font-weight:700;display:flex;gap:6px;align-items:baseline;background:#fff}
 .tOdds b{font-size:18px}.tOdds .up b{color:#1E8C4E}.tOdds .dn b{color:#D7261E}
 .tActs.ch{flex-wrap:wrap}.tActs.ch .act{font-size:16px;height:46px;min-width:70px;padding:0 10px}
-#acTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}#acTabs button{height:34px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font-weight:800;font-size:16px}
-#acTabs button.on{background:#1B1A17;color:#FFFDF8}
+/* the Academy parts are books on a shelf: coloured covers, an icon, the chosen one pulled out (user 12-22) */
+#acTabs{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:62px;gap:12px 5px;margin:0 0 8px;padding:0 4px;background:repeating-linear-gradient(to bottom,transparent 0 62px,#6B4A2E 62px 69px,transparent 69px 74px)}
+#acTabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 2px 0 8px;border:2.5px solid #1B1A17;border-radius:4px 9px 9px 4px;background:var(--c);color:#FFFDF8;font-weight:800;font-size:12px;line-height:1.05;box-shadow:2px 3px 0 rgba(0,0,0,.35);transition:transform .18s}
+#acTabs button::before{content:'';position:absolute;left:3px;top:3px;bottom:3px;width:3px;border-radius:2px;background:rgba(255,255,255,.45)}
+#acTabs button i{font-style:normal;font-size:21px;line-height:1}#acTabs button span{text-align:center}
+#acTabs button.on{transform:translateY(-7px) scale(1.06);outline:3px solid #FFE08A;outline-offset:1px;box-shadow:3px 9px 0 rgba(0,0,0,.4);z-index:1}
+#acTabs button.soon{filter:grayscale(.6);opacity:.8}
 .tSeat.cl{background:#BFD7FF}
 .tDraw{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;width:100%;touch-action:none;user-select:none;border:3px solid #1B1A17;border-radius:8px;padding:3px;background:#FFFDF8;box-sizing:border-box}
 .tDraw i{font-style:normal;font-size:11px;font-weight:700;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#EFE8D6;border-radius:3px;letter-spacing:-.3px}
@@ -395,10 +400,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .proList{list-style:none;padding:0;margin:0;text-align:left;display:flex;flex-direction:column;gap:6px;font-size:16px;font-weight:700}
 .proPlans{display:grid;grid-template-columns:1fr 1fr;gap:10px}.proPlans button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:3px solid #1B1A17;border-radius:16px;background:#FFFDF8;box-shadow:4px 4px 0 #1B1A17;font:800 16px 'Space Grotesk',system-ui;color:#1B1A17}
 .proPlans span{font-size:22px}.proPlans .best{background:#FFE08A}.proPlans small{position:absolute;top:-11px;right:8px;background:#FF5A36;color:#FFFDF8;border:2px solid #1B1A17;border-radius:999px;padding:1px 7px;font-size:12px}
+.devCode{display:flex;gap:8px;margin:6px 0}.devCode input{flex:1;min-width:0;padding:8px 10px;border:2px solid #1B1A17;border-radius:10px;font:600 15px 'Space Grotesk',system-ui}.devCode button{padding:8px 14px;border:2px solid #1B1A17;border-radius:10px;background:#FFE08A;font:800 15px 'Space Grotesk',system-ui}
 .proNote{font-size:14px;color:#6E695E;margin:0;min-height:18px}
+.proLinks{display:flex;justify-content:center;gap:16px;margin:0}.proLinks button{background:none;border:0;padding:4px;font:600 13px 'Space Grotesk',system-ui;color:#6E695E;text-decoration:underline}.proFine{font-size:11px;color:#8E887B;margin:0}
 .tbl .ch .cost{background:#FFE08A}.tbl .ch .cost.pro{background:#1B1A17;color:#FFE08A}
 /* Academy stepping stones */
-.acPath{position:relative;display:flex;flex-direction:column;align-items:center;padding:20px 0 60px;background:linear-gradient(90deg,transparent calc(50% - 70px),rgba(110,170,235,.28) calc(50% - 70px),rgba(110,170,235,.28) calc(50% + 70px),transparent calc(50% + 70px))}
+.acPath{position:relative;display:flex;flex-direction:column;align-items:center;padding:20px 0 60px}
 .acStep{position:relative;display:flex;flex-direction:column;align-items:center;transform:translateX(var(--x));margin-bottom:14px}
 .acStep .acCh{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;box-shadow:none;width:150px}
 .acStep .acCh b{width:62px;height:50px;border-radius:50%;font-size:20px;background:#CFC7B8;color:#5A544A;border:3px solid #1B1A17;box-shadow:0 5px 0 #1B1A17}
@@ -482,3 +489,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Range Lab on the dark v2 lab room (only when the room is shown): light text, the grid and cards stay as they are */
 #place:has(.labBg){background:#101A2C}#place:has(.labBg) #plTitle{color:#FFE08A}
 #place:has(.labBg) :is(.lbSay,.fqSub,.lbLine){color:#EDE8DC}
+/* street buildings that are not open yet */
+.soonPop{position:absolute;inset:0;z-index:80;background:rgba(27,26,23,.55);display:grid;place-items:center;padding:30px;animation:fadeIn .2s}
+.soonPop>div{background:#FFFDF8;border:4px solid #1B1A17;border-radius:24px;box-shadow:6px 6px 0 #1B1A17;padding:22px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;animation:up .25s ease-out}
+.soonPop small{font-weight:800;letter-spacing:.14em;color:#FF5A36}.soonPop b{font-size:30px}.soonPop p{margin:0;font-size:17px;line-height:1.4;color:#3A372F}.soonPop .pill{flex:none}
+@keyframes fadeIn{from{opacity:0}}
+/* Kuhn poker in the Academy */
+.tKuhn{display:flex;justify-content:center;gap:34px;margin:8px 0}.tKuhn>div{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800;font-size:16px}
+.tCard.back{background:repeating-linear-gradient(45deg,#FF5A36 0 6px,#FF8A6A 6px 12px)}.tCard.back b{color:#FFFDF8}
+.tKuhnR{text-align:center;font-weight:800;font-size:18px;margin:6px 0}.tKuhnR.up{color:#1E8C4E}.tKuhnR.dn{color:#D3122F}

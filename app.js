@@ -66,7 +66,22 @@ const store = {
 };
 const opt = k => store.get()[k] !== false;
 if (store.get().locks === false && store.get().dev === undefined) store.set({ dev: true });   // old 'Locks off' = developer mode (everything open)
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());   // the store app (Android/iOS), not the web app
 const unlocked = () => store.get().dev === true;
+// in the store app, turning developer mode on asks for the owner's code (only its salted SHA-256 is here), so it cannot hand out Pro (12-22)
+const DEV_HASH = '684c768d46913bf5e2d628ac337f1e8ec9fdae4c660a0b762102f549fcea93d8';
+function askDevCode() {   // the WebView in the store app has no prompt(): a small field under the switches instead
+  return new Promise(res => {
+    const f = document.createElement('form'); f.className = 'devCode';
+    f.innerHTML = '<input type="password" autocomplete="off" placeholder="Developer code"><button>OK</button>';
+    $('#setNote').before(f); const i = f.querySelector('input'); i.focus();
+    f.onsubmit = e => { e.preventDefault(); f.remove(); res(i.value); };
+  });
+}
+async function devCodeOk() {
+  const c = ((await askDevCode()) || '').trim().toLowerCase(); if (!c) return false;
+  try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fruitflop-dev:' + c)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === DEV_HASH; } catch (e) { return false; }
+}
 const togOn = k => k === 'dev' ? store.get().dev === true : opt(k);                                    // settings: Locks off = every table, chapter and talk open
 // best run per table in store.best (a run of PASS% or more counts as a good run)
 const PASS = 80;
@@ -396,10 +411,11 @@ $$('.tog').forEach(t => t.onclick = () => {
 });
 // hidden developer mode (everything open): tap the word "Sound" in Settings 10 times in a row; same again turns it off
 { let n = 0, t = 0;
-  $('#sfxLab').onclick = () => {
+  $('#sfxLab').onclick = async () => {
     clearTimeout(t); t = setTimeout(() => n = 0, 1500);
     if (++n < 10) return; n = 0;
-    const v = !unlocked(); store.set({ dev: v }); sfx(v ? 'unlock' : 'tap'); buzz(30);
+    const v = !unlocked();
+    if (v && NATIVE && !await devCodeOk()) { const e = $('#setNote'); e.textContent = 'Wrong code'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000); return; } store.set({ dev: v }); sfx(v ? 'unlock' : 'tap'); buzz(30);
     const e = $('#setNote'); e.textContent = v ? 'Developer mode ON' : 'Developer mode OFF'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000);
   }; }
 
@@ -942,7 +958,9 @@ function labLink(p) {
 $('#labBtn').onclick = () => { sfx('tap'); if ($('#labBtn').ctx) BC_LAB.open('table', $('#labBtn').ctx); };
 $('#juice').onclick = () => { sfx('tap'); showPro(); };
 $('#proClose').onclick = () => { sfx('tap'); $('#proSheet').classList.add('hidden'); };
-$$('#proSheet .proPlans button').forEach(b => b.onclick = () => { sfx('tap'); REACT.proRv && REACT.proRv.then(r => fire(r, b.dataset.p === 'y' ? 'wow' : 'correct')); $('#proNote').textContent = window.Capacitor ? 'Connecting to the store…' : 'Pro is bought in the Fruit Flop app (Play Store / App Store). The web version cannot take payments.'; });
+$$('#proSheet .proPlans button').forEach(b => b.onclick = () => { sfx('tap'); REACT.proRv && REACT.proRv.then(r => fire(r, b.dataset.p === 'y' ? 'wow' : 'correct')); PAY.buy(b.dataset.p); });   // pay.js: Google Play subscription
+$('#proRestore').onclick = () => { sfx('tap'); PAY.restore(); };
+$('#proManage').onclick = () => { sfx('tap'); PAY.manage(); };
 $('#rangeBtn').onclick = () => { G.T.flop ? showFlopRange() : showRange(false); reactRv('rangeRv', 'F_Dex', 'sig'); REACT.rangeRv.then(r => r && stand(r)); };   // the blueberry checks the chart against its notes
 $('#closeRange').onclick = () => { sfx('tap'); $('#range').classList.add('hidden'); };
 
