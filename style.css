@@ -255,7 +255,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 #barStage .plBar div canvas{width:100%;aspect-ratio:1}#barStage .plBar div b{font-size:15px;color:#FFE08A;margin-top:-6px}
 #barCard{display:flex;flex-direction:column;gap:8px;padding-top:4px}
 .bHead small{display:block;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#FF5A36}.bHead b{font-size:18px}.bHead b em{font-style:normal;color:#6E695E;font-size:15px}
-.k-spot small{color:#1E8C4E}
 .bAsk{font-weight:800;font-size:16px}.bAsk.sm{font-weight:600;font-size:16px;line-height:1.35;color:#3A372F}
 #barCard .take{margin:0;font-family:'Caveat',cursive;font-size:21px;font-weight:700;color:#1E8C4E;line-height:1.1}
 #barCard .tActs.ch{display:flex;flex-wrap:wrap;gap:6px}#barCard .tActs.ch .act{flex:1 0 28%;height:44px;font-size:15px}
@@ -312,6 +311,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 #place:has(#mWall) #plTitle{visibility:visible;position:absolute;left:50%;top:70px;transform:translateX(-50%);margin:0;white-space:nowrap;color:#FFE08A;font:700 22px/1 'Space Grotesk',system-ui;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 0 6px #FFC74A,0 0 16px #E0A93A;z-index:2}
 #mWall .mFr{border-color:#B8862F;outline-color:#0E0C10;box-shadow:0 0 0 2px #8A6420 inset,0 14px 30px rgba(0,0,0,.6)}
 .mBig{border-color:#B8862F;outline-color:#0E0C10}
+/* the v2 gallery wall has its own sign: no second title (user 12-22) */
+#place:has(.mBg.v2) #plTitle{visibility:hidden!important}
+/* the wall is walked sideways: one frame at a time, swipe left/right (user 12-22: long vertical scroll was awkward) */
+#place:has(#mWall) #plBody{overflow:hidden}
+#mWall{flex-direction:row;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;gap:28px;padding:44px 55px 16px;margin:0 -16px;scrollbar-width:none}#mWall::-webkit-scrollbar{display:none}
+#mWall .mFr{flex:0 0 280px;scroll-snap-align:center;flex-direction:column;align-items:stretch;text-align:center;min-height:300px;justify-content:space-between;padding:20px 16px}
+#mWall .mFr b{font-size:21px}#mWall .mFr .mHand{justify-content:center;margin-top:14px}#mWall .mFr .mBoard{margin:10px auto 0}
+#mWall .mFr .mc{min-width:30px;height:40px;font-size:18px}#mWall .mFr strong.mQ{margin:14px auto 0;width:64px;height:64px}
+#mNav{display:flex;align-items:center;justify-content:center;gap:18px;color:#F2EEE4;font-weight:800;font-size:16px}
+#mNav button{width:46px;height:46px;border-radius:50%;border:2.5px solid #F2EEE4;background:transparent;color:#F2EEE4;font-size:20px;font-weight:800}#mNav button:disabled{opacity:.3}
 
 /* hero / dealer reaction peeking over the sheet edge */
 .reactRv{position:absolute;width:132px;height:132px;top:-116px;left:-18px;pointer-events:none}#runEnd .sheetBox{position:relative}#runEnd .title{position:static}#dealerRv{left:auto;right:-6px}
@@ -352,10 +361,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbBoard{display:flex;gap:6px;justify-content:center;align-items:center;min-height:44px;font-size:15px;color:#6E695E;font-weight:700}
 .lbBoard button{margin-left:8px;padding:5px 10px;border:2.5px solid #1B1A17;border-radius:999px;background:#FFFDF8;font-weight:800;font-size:14px}
 .lbC{font-style:normal;width:34px;height:44px;border:2.5px solid #1B1A17;border-radius:7px;background:#FFFDF8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#1B1A17}.lbC.r{color:#D3122F}
-.lbWho{text-align:center;font-size:16px}
 .lbActs{display:flex;gap:6px}.lbActs .act{flex:1;height:auto;min-height:52px;flex-direction:column;gap:0;font-size:16px;line-height:1.15;padding:4px 2px}.lbActs .act small{font-size:14px;font-weight:700}.lbActs .act:disabled{opacity:.35}
 #streetNav button.emo i{font-style:normal;font-size:26px;line-height:44px;height:44px;display:block}#streetNav button.emo span{padding:0!important;font-size:12px!important}
-.lbSet{display:flex;flex-wrap:wrap;gap:6px}.lbSet button{flex:1 1 45%;padding:8px 6px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17}.lbSet button.on{background:#FFE08A}
+.lbSet{display:flex;flex-wrap:wrap;gap:5px}.lbSet button{flex:1 1 45%;padding:5px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17}.lbSet button.on{background:#FFE08A}
 .lbPair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lbPair.zoom{grid-template-columns:1fr}
 .lbPair .lbH{font-size:13px;padding:0 1px 3px}.lbPair:not(.zoom) .lbG b{display:none}.lbPair .lbG{cursor:zoom-in}.lbPair.zoom .lbG{cursor:zoom-out}
 /* Range Lab v2: spot chip, fruit players, equity, hand types, legend */
@@ -465,13 +473,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbTabs button+button{border-left:2.5px solid #1B1A17}
 .lbOne .lbG b{font-size:10px}
 .lbSay{border:0;background:none;padding:0 2px;font-size:16px;text-align:center;color:#3A372F}
-.lbWho{font-size:14px;color:#6E695E;font-weight:700;line-height:1.2}#lab .lbActs{margin-top:0;position:static}
+#lab .lbActs{margin-top:0;position:static}
 .lbActs .act small{font-size:13px}
 .lbSheet{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFF6DA}
 .lbSheet>b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}
 .lbChips{display:flex;gap:6px}.lbChips button{flex:1;padding:6px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17;display:flex;flex-direction:column;align-items:center}
 .lbChips button small{font-size:12px;font-weight:600;color:#6E695E}.lbChips button.on{background:#1B1A17;color:#FFE08A}.lbChips button.on small{color:#E6E1D6}
-.lbIntro{margin:0;font-size:15px;line-height:1.35;text-align:center;color:#3A372F}
 /* Range Lab on the dark v2 lab room (only when the room is shown): light text, the grid and cards stay as they are */
 #place:has(.labBg){background:#101A2C}#place:has(.labBg) #plTitle{color:#FFE08A}
-#place:has(.labBg) :is(.lbIntro,.lbSay,.lbWho,.fqSub,.lbLine){color:#EDE8DC}
+#place:has(.labBg) :is(.lbSay,.fqSub,.lbLine){color:#EDE8DC}

@@ -109,7 +109,7 @@
       return `<div class="${h === L.mark ? 'mk' : ''}" style="--o:${v ? Math.max(0.18, v) : 0.06};--bg:${bg}"><b>${h}</b></div>`;
     }).join('')}</div>`;
   }
-  // simple layout (user 12-21 "too cluttered"): spot line, move line with the board, one big grid with two tabs, one sentence, the move buttons
+  // simple layout (user 12-21 "too cluttered", 12-22 less text): spot button, move line with the board, one big grid with two tabs, one sentence, the move buttons
   const title = () => `${L.sp.opener} vs ${L.sp.opener === L.sp.oop ? L.sp.ip : L.sp.oop} · ${L.st}bb${L.kind === '3bp' ? ' · 3-bet pot' : ''}`;
   const short = a => a.replace(/^Raise /, '').replace(/^Call.*/, 'call').replace(/^Check$/, 'check');
   function draw() {
@@ -123,12 +123,11 @@
       const ok = step.fixed != null ? k === step.fixed : true;
       return `<button class="act${ok && step.fixed != null ? ' go' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} style="background:${col[k]}${step.who === view ? '' : '66'}">${a}<small>${share(L.w[step.who], step.mix, k).toFixed(0)}%</small></button>`;
     }).join('') : '';
-    $('#lbTop').innerHTML = `<p class="lbIntro">Every move tells you something. Here you see which hands each player <b>can still hold</b> after each move.</p><button class="lbSpot" id="lbSpotB">${title()}<span>${L.edit ? 'Close ▴' : 'Change ▾'}</span></button>${L.edit ? setup() : ''}`;
+    $('#lbTop').innerHTML = `<button class="lbSpot" id="lbSpotB">${title()}<span>${L.edit ? 'Close ▴' : 'Change ▾'}</span></button>${L.edit ? setup() : ''}`;
     $('#lbMain').innerHTML = `<div class="lbLine"><button id="lbBack" aria-label="Back" ${L.hist.length ? '' : 'disabled'}>◀</button>${parts.join('<em>›</em>')}</div>
       <div class="lbTabs">${tab(o)}${tab(L.me)}</div>
       <div class="lbOne">${grid(view, step && step.who === view ? step : null)}</div>
-      <div class="lbSay">${L.say || ''}</div>
-      <div class="lbWho">${step ? `${step.who === L.me ? 'Your' : ON(step.who) + "'s"} move (${step.who})` : 'End of the line: ◀ to go back, or tap the flop for a new one'}</div>
+      <div class="lbSay">${L.say || ''}${step ? '' : ' Tap the flop for a new one.'}</div>
       <div class="tActs lbActs">${acts}</div>`;
     $('#lbSpotB').onclick = () => { sfx('tap'); L.edit = !L.edit; if (L.edit) { L.pst = L.st; L.pk = L.kind; } draw(); };
     if (L.edit) bindSetup();
@@ -138,13 +137,13 @@
     const nb = $('#lbNew'); if (nb) nb.onclick = () => pay(() => { sfx('flip'); load(L.spot); });
   }
   // spot picker: two plain questions (stack, kind of pot), then who plays (user 12-21: the old list mixed stacks, pots and seats)
-  const POTS = { srp: ['Open + call', 'one raise, one call'], '3bp': ['3-bet pot', 'a raise and a re-raise'] };
+  const POTS = { srp: ['Open + call'], '3bp': ['3-bet pot'] };
   const setup = () => {
     const stacks = [...new Set(Object.values(L.idx).map(v => v.st))].sort((x, y) => y - x);
     const keys = Object.keys(L.idx).filter(k => L.idx[k].st === L.pst && k.endsWith('_' + L.pk));
     const lab = k => { const [, a, b] = k.split('_'); return L.pk === '3bp' ? `${a} opens · ${b} 3-bets` : `${a} opens · ${b} calls`; };
     return `<div class="lbSheet"><b>Stack</b><div class="lbChips">${stacks.map(x => `<button data-st="${x}" class="${x === L.pst ? 'on' : ''}">${x}bb</button>`).join('')}</div>
-      <b>Pot</b><div class="lbChips">${Object.entries(POTS).map(([k, v]) => `<button data-pk="${k}" class="${k === L.pk ? 'on' : ''}">${v[0]}<small>${v[1]}</small></button>`).join('')}</div>
+      <b>Pot</b><div class="lbChips">${Object.entries(POTS).map(([k, v]) => `<button data-pk="${k}" class="${k === L.pk ? 'on' : ''}">${v[0]}</button>`).join('')}</div>
       <b>Who plays</b><div class="lbSet">${keys.map(k => `<button data-s="${k}" class="${k === L.spot ? 'on' : ''}">${lab(k)}</button>`).join('') || '<p class="fqSub">None yet.</p>'}</div></div>`;
   };
   const bindSetup = () => {
@@ -219,7 +218,7 @@
   }
   async function enter(from, ctx) {
     $('#place .topbar .icon').dataset.go = from;
-    $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'place')); current = 'place';
+    $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'place')); current = 'place'; window.PLACE_KIND = 'lab';
     window.BC_STORY && BC_STORY.clearPlace();
     $('#plTitle').textContent = 'Range Lab';
     if (opt('bg2') && window.BC_STORY && BC_STORY.placeBg) BC_STORY.placeBg('LabBG', null, 'labBg');   // the v2 lab room (telescope, range screens)

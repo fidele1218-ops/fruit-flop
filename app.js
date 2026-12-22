@@ -34,14 +34,16 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'u' + st, row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'flop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
   { id: 'r100', row: 'River', name: 'River 100', sub: '100bb · heads-up, check, bet, call, raise', mark: 100, felt: '#BFD7FF', flop: 1, river: 1, dir: 'river', src: 'flop', st: [100] },
   { id: 'river', name: 'River 20-60', sub: '20-60bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
+  { id: 'hu', row: 'More tables', name: 'Heads-up', sub: '20-100bb · two players, every street', mark: 'HU', felt: '#E8D4F5', soon: true },   // user 12-22: coming soon
+  { id: 'max3', name: '3-max', sub: '20-100bb · three players, every street', mark: '3', felt: '#F5E0C8', soon: true },
   { id: 't100', kind: 'tourney', row: 'Preflop', name: 'Tourney 100', sub: '100bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '100', felt: '#FFF0B8', data: 't100', dead: 1 },
   { id: 'tourney', kind: 'tourney', name: 'Tourney 40', sub: '40bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '40', felt: '#FFE08A', data: 'tourney', dead: 1, filter: s => s.st === 40 },
   { id: 'tmid', kind: 'tourney', name: 'Tourney 25', sub: '20-25bb · open, limp, call, 3-bet, all-in', mark: '25', felt: '#FFD3A0', data: 'tourney', dead: 1, filter: s => s.st === 20 || s.st === 25 },
   { id: 't15', kind: 'tourney', name: 'Tourney 15', sub: '15bb · open, limp, call, 3-bet, all-in', mark: '15', felt: '#FFC4A0', data: 'tourney', dead: 1, filter: s => s.st === 15 },
   { id: 'tpush', kind: 'tourney', name: 'Push/Fold 10', sub: '4-10bb · all-in, call, SB limp', mark: '10', felt: '#FFB8A0', data: 'tourney', dead: 1, filter: s => s.st <= 10 },
   { id: 'tmain', kind: 'tourney', name: 'Main Event', sub: '4-40bb · every spot', mark: '🏆', felt: '#2E2A3A', data: 'tourney', dead: 1 },
-  { id: 'bubble', kind: 'tourney', row: 'ICM', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
-  { id: 'ftable', kind: 'tourney', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
+  { id: 'bubble', kind: 'tourney', row: 'ICM', pro: 1, name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
+  { id: 'ftable', kind: 'tourney', pro: 1, name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] })),
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
   { id: 'triver', kind: 'tourney', row: 'River', name: 'River tables', sub: '15-40bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
@@ -71,8 +73,8 @@ const PASS = 80;
 const bestOf = id => (store.get().best || {})[id] || 0;
 
 // ---------- Juice + Pro (user 12-17): every table entry, new lesson and Bar story costs 1 Juice ----------
-// Juice refills 1 an hour up to 10. Pro (monthly / yearly) = unlimited Juice, Range Lab, flop tables. Developer mode acts as Pro.
-const JUICE_MAX = 10, JUICE_MS = 36e5;
+// Juice refills 1 every 10 minutes up to 10. Pro (monthly / yearly) = unlimited Juice, Range Lab, flop tables. Developer mode acts as Pro.
+const JUICE_MAX = 10, JUICE_MS = 6e5;   // 1 every 10 minutes (user 12-22: an hour was too slow); counted from the clock, so it refills while the app is closed too
 const isPro = () => store.get().pro === true || unlocked();
 function juice() {
   const sv = store.get(); let n = sv.juice == null ? JUICE_MAX : sv.juice, t = sv.juiceT || Date.now();
@@ -95,14 +97,14 @@ function paintJuice() {
 }
 function showPro(why) {
   const n = juice();
-  $('#proWhy').textContent = { juice: 'Out of Juice. It refills 1 every hour, or go Pro and never wait.', lab: 'Each Range Lab spot costs 1 Juice after your free visit. Pro keeps it open.', flop: 'Flop tables are part of Pro.' }[why] || 'Train without limits.';
+  $('#proWhy').textContent = { juice: 'Out of Juice. It refills 1 every 10 minutes, or go Pro and never wait.', lab: 'Each Range Lab spot costs 1 Juice after your free visit. Pro keeps it open.', flop: 'Flop, turn and river tables are part of Pro.', icm: 'ICM tables are part of Pro.' }[why] || 'Train without limits.';
   $('#proJ').innerHTML = isPro() ? 'Pro is on' : `🧃 ${n}/${JUICE_MAX}${n < JUICE_MAX ? ` · next in ${nextJuice()}` : ''}`;
-  $('#proNote').textContent = 'Juice refills 1 every hour, up to 10.';
+  $('#proNote').textContent = 'Juice refills 1 every 10 minutes, up to 10.';
   $('#proSheet').classList.remove('hidden'); reactRv('proRv', 'F_Hero', why === 'juice' ? 'cry' : 'wave');   // your peach peeks over the sheet
 }
 setInterval(paintJuice, 30000);
 // tables open in order inside each lobby row (user 12-21): a table opens once the one before it had a perfect run (10/10).
-// The first table of a row is always open; developer mode opens everything. Flop tables also need Pro.
+// The first table of a row is always open; developer mode opens everything. Flop/turn/river and ICM tables also need Pro.
 function prevTable(T) {
   const K = T.kind || 'cash'; let prev = null, row = null;
   for (const t of TABLES) {
@@ -117,11 +119,24 @@ const cleared = T => { const p = prevTable(T); return !p || unlocked() || bestOf
 function saveBest(id, pct) { const b = Object.assign({}, store.get().best || {}); if (pct > (b[id] || 0)) { b[id] = pct; store.set({ best: b }); return true; } return false; }
 
 // ---------- scale to screen ----------
+// The app may draw under the phone's status and navigation bars (Android 15+ edge-to-edge, viewport-fit=cover): keep the stage inside
+// the safe area (user 12-22: the top bar sat under the clock), centred in what is left, and paint the edges in the colour of the screen
+const SAFE = document.createElement('div');
+SAFE.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(SAFE);
 function fit() {
-  const s = Math.min(innerWidth / 390, innerHeight / 844);
-  $('#stage').style.transform = `translateX(-50%) scale(${s})`;
+  const c = getComputedStyle(SAFE), [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(c['padding' + k]) || 0);
+  const W = innerWidth - l - r, H = innerHeight - t - b, s = Math.min(W / 390, H / 844), st = $('#stage');
+  st.style.left = (l + W / 2) + 'px'; st.style.top = (t + Math.max(0, (H - 844 * s) / 2)) + 'px';
+  st.style.transform = `translateX(-50%) scale(${s})`;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); fit(); setTimeout(fit, 300);
+setInterval(() => {   // the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy...)
+  if (document.hidden) return;
+  const r = $('#stage').getBoundingClientRect(); let e = document.elementFromPoint(r.left + 2, r.top + r.height / 2), col = '';
+  while (e && e !== document.body) { const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) { col = bg; break; } e = e.parentElement; }   // opaque colours only (see-through ones are rgba)
+  col = col || '#F3EEE4'; if (document.documentElement.style.backgroundColor !== col) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = col;
+}, 500);
 
 // ---------- sound ----------
 let AC;
@@ -189,7 +204,9 @@ const buzz = p => { if (opt('vibe')) try { navigator.vibrate && navigator.vibrat
 const TRACK = { lobby: 'lobby_neon_lounge', academy: 'academy_study_hall', starter: 'starter_felt_doodles', cash: 'cash_smoke_room', tourney: 'tourney_final_table',
   alley: 'alley_back_room' };
 const music = { el: {}, want: null, vol: {} };
+const PLACE_TRACK = { bar: 'alley', museum: 'starter', lab: 'academy' };   // each place its own music, so leaving it is heard (user 12-22)
 function wantTrack() {
+  if (current === 'place') return PLACE_TRACK[window.PLACE_KIND] || 'lobby';
   return { tut: 'academy', academy: 'academy', table: !G.T ? 'starter' : TRACK[G.T.id] ? G.T.id : G.T.kind || 'cash' }[current] || 'lobby';
 }
 function trackEl(k) {
@@ -215,6 +232,10 @@ setInterval(() => {   // fade every track toward its target volume
     else if (target > 0 && a.paused && music.ok) a.play().catch(() => {});
   }
 }, 40);
+// leaving the app: stop the music at once. Timers can be frozen in the background, so this cannot wait for the fade loop above
+const hush = () => { for (const a of Object.values(music.el)) { a.volume = 0; if (!a.paused) a.pause(); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else bgm(); });
+addEventListener('pagehide', hush); document.addEventListener('pause', hush); document.addEventListener('resume', () => bgm());   // 'pause'/'resume' = Capacitor app events
 function jingle(win) { if (!opt('music')) return; try { const a = new Audio('audio/jingle_' + (win ? 'win' : 'lose') + '.mp3'); a.volume = 0.6; music.duck = 0.25; a.play().catch(() => {}); setTimeout(() => (music.duck = 1), 2600); } catch (e) {} }
 document.addEventListener('pointerdown', () => bgm(), { once: true });
 
@@ -391,7 +412,7 @@ function drawLobby() {
   let row = null;
   TABLES.filter(T => (T.kind || 'cash') === K).forEach(T => {
     if (T.row && T.row !== row) { row = T.row; const h = document.createElement('div'); h.className = 'secT'; h.innerHTML = `<span>${row}</span>`; box.appendChild(h); }
-    const best = bestOf(T.id), pro = !!T.flop, gate = !T.soon && !cleared(T), open = !T.soon && !gate && (!pro || isPro());   // in order; flop tables = Pro
+    const best = bestOf(T.id), pro = !!(T.flop || T.pro), gate = !T.soon && !cleared(T), open = !T.soon && !gate && (!pro || isPro());   // in order; flop/turn/river and ICM tables = Pro (user 12-22)
     const b = document.createElement('button');
     b.className = 'tbl' + (T.soon ? ' soon' : open ? '' : ' locked');
     // a poker chip with the stack, the name with its depth, the moves you practise as one line of dots, and on the right what it costs and your best
@@ -406,7 +427,7 @@ function drawLobby() {
       if (T.soon) { sfx('nope'); host('shrug'); return; }
       if (open) { host('correct'); return spendJuice(() => startTable(T)); }
       if (gate) { sfx('nope'); host('shake'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); return; }
-      sfx('nope'); host('shake'); showPro('flop');
+      sfx('nope'); host('shake'); showPro(T.flop ? 'flop' : 'icm');
     };
     box.appendChild(b);
   });
