@@ -151,13 +151,19 @@ addEventListener('resize', fit); fit(); setTimeout(fit, 300);
 // the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy, night street...). A point can sit on
 // a drawn canvas (the street sky), so canvases are read pixel by pixel; otherwise the first opaque background under the point counts.
 const PAPER = 'rgb(243, 238, 228)';
+function pixelAt(e, x, y) {   // an opaque pixel of canvas e under the point, or ''
+  if (!e.width) return '';
+  const r = e.getBoundingClientRect(); if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return '';
+  try { const d = e.getContext('2d').getImageData(Math.min(e.width - 1, (x - r.left) / r.width * e.width | 0), Math.min(e.height - 1, (y - r.top) / r.height * e.height | 0), 1, 1).data;
+    return d[3] > 250 ? `rgb(${d[0]}, ${d[1]}, ${d[2]})` : ''; } catch (err) { return ''; }
+}
 function colAt(x, y) {
   for (const e of document.elementsFromPoint(x, y)) {
     if (e === document.body || e === document.documentElement) break;
-    if (e.tagName === 'CANVAS' && e.width) try {
-      const r = e.getBoundingClientRect(), d = e.getContext('2d').getImageData(Math.min(e.width - 1, Math.max(0, (x - r.left) / r.width * e.width | 0)), Math.min(e.height - 1, Math.max(0, (y - r.top) / r.height * e.height | 0)), 1, 1).data;
-      if (d[3] > 250) return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
-    } catch (err) {}
+    let c = e.tagName === 'CANVAS' && pixelAt(e, x, y); if (c) return c;
+    // canvases with pointer-events:none (the street sky #streetSky, Rive rooms like the lobby's) are not hit-tested: read the
+    // element's own child canvases, the one drawn on top first, before its background colour
+    for (const k of [...e.children].reverse()) if (k.tagName === 'CANVAS' && getComputedStyle(k).pointerEvents === 'none' && getComputedStyle(k).visibility !== 'hidden' && (c = pixelAt(k, x, y))) return c;
     const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) return bg;   // opaque colours only (see-through ones are rgba)
   }
   return PAPER;
