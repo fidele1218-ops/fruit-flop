@@ -487,7 +487,6 @@
   // Lessons button removed from Settings (Academy is on the street)
 
   // ---------- street places: The Bar, Range book ----------
-  const KIND = { hand: 'Famous hand', tip: 'Pro tip' };
   // ---------- The Bar: every story is staged (replayed hands and dialogue) ----------
   // stage = canvas 390x560 over the Rive room N_Bar (wall, shelves, neon, bartender, counter, felt table); fallback draws the room itself.
   // old 390x380: back wall, shelves, neon, bartender, a small felt table in front; regulars sit on DOM Rive canvases at the counter
@@ -678,7 +677,7 @@
     paint(); timer = setTimeout(tick, dur(0)); BS.timers.push(timer);
   }
   // one story per Juice, unseen first
-  const BAR_KF = { review: x => !!x.replay, hand: x => x.kind === 'hand' && !x.replay, tip: x => x.kind === 'tip' };
+  const BAR_KF = { review: x => !!x.replay, hand: x => x.kind === 'hand' && !x.replay };
   function nextBarCard(B, names) {
     bsClear(); BS.mode = 'idle'; BS.bub = []; BS.say = null; BS.dim = 0; BS.note = ''; BS.unit = '';
     const sv = store.get(), box = $('#barCard'); if (!box) return;
@@ -689,7 +688,7 @@
     { const w = all.map(() => 1), tot = w.reduce((p, q) => p + q, 0); let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0) i++; c = all[Math.min(i, all.length - 1)]; }
     const who = names[Math.floor(Math.random() * names.length)], seat = $(`.plBar div[data-n="${who}"]`);
     const nod = n => { const d = $(`.plBar div[data-n="${n}"]`); if (d && d.rv) { fire(d.rv, 'raise'); setTimeout(() => fire(d.rv, 'reset'), 1200); } };
-    const head = `<div class="bHead k-${c.kind}"><small>${KIND[c.kind] || c.kind}</small><b>${c.title}${c.year ? ` <em>${c.year}</em>` : ''}</b></div>`;
+    const head = `<div class="bHead k-${c.kind}"><b>${c.title}${c.year ? ` <em>${c.year}</em>` : ''}</b></div>`;
     const panel = (html, bind) => { box.innerHTML = head + html; bind && bind(box); };
     const close = () => {
       store.set({ barSeen: seen.includes(c.id) ? seen : seen.concat(c.id) });

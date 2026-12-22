@@ -6,16 +6,25 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const pickW = l => { let s = l.reduce((a, x) => a + x[1], 0) * Math.random(); for (const [v, w] of l) if ((s -= w) <= 0) return v; return l[l.length - 1][0]; };
 
-  // concrete cards for a class like 'AKs' / 'T9o' / '77', avoiding the board
+  // concrete cards for a class like 'AKs' / 'T9o' / '77', avoiding the board. The data is one row per class (an average over its suit combos),
+  // so only combos in the class's most common flush state are dealt: made flush, 4-flush draw (not on the river) or neither (user 12-22, K9s on a club board)
+  const flushState = (cs, bd, river) => { let best = 0; for (const s of SU) { const n = cs.concat(bd).filter(c => c[1] === s).length, mine = cs.some(c => c[1] === s);
+    if (mine && n >= 5) return 2; if (mine && n === 4 && !river) best = 1; } return best; };
   function deal(cls, board) {
-    const used = new Set(board.match(/../g));
-    for (let n = 0; n < 200; n++) {
-      const a = pick(SU), b = cls.length === 2 || cls[2] === 'o' ? pick(SU.filter(x => x !== a)) : a;
-      const c1 = cls[0] + a, c2 = cls[1] + b;
-      if (!used.has(c1) && !used.has(c2)) return [c1, c2];
+    const bd = board.match(/../g), used = new Set(bd), river = bd.length === 5, by = [[], [], []];
+    for (const a of SU) for (const b of SU) {
+      if (cls.length === 2 ? a >= b : cls[2] === 's' ? a !== b : a === b) continue;
+      const c = [cls[0] + a, cls[1] + b]; if (used.has(c[0]) || used.has(c[1])) continue;
+      by[flushState(c, bd, river)].push(c);
     }
-    return null;
+    const most = by.reduce((x, y) => y.length > x.length ? y : x);
+    return most.length ? pick(most) : null;
   }
+  // how often the solver gets to a node: the product of its whole-range action shares along the line. A node the file does not store counts as 1.
+  // Lines reached under 5% are not dealt: their numbers are noise (user 12-22)
+  const MIN_REACH = 0.05;
+  const lineReach = (nodes, acts) => acts.reduce((r, a, i) => { const n = nodes && nodes[i ? acts.slice(0, i).join('/') : 'root'], k = n ? n.a.indexOf(a) : -1; return k < 0 ? r : r * n.f[k] / 100; }, 1);
+  const nodeActs = nk => nk === 'root' ? [] : nk.split('/');
   // who acts at this node and what happened before
   function story(sp, node) {
     const pre = sp.kind === '3bp' ? `${sp.opener} opens, ${sp.opener === sp.oop ? sp.ip : sp.oop} 3-bets, ${sp.opener} calls.` : `${sp.opener} opens, ${sp.opener === sp.oop ? sp.ip : sp.oop} calls.`;
@@ -38,7 +47,7 @@
     for (let tries = 0; tries < 20; tries++) {
       const sp = await loadData(dir + '/' + pick(names)), opts = [];
       for (const [b, nodes] of Object.entries(sp.boards))
-        for (const [nk, n] of Object.entries(nodes)) if (story(sp, nk)) for (const [h, fr] of Object.entries(n.h)) if (!(n.x || []).includes(h)) opts.push([[b, nk, h], hard(fr)]);
+        for (const [nk, n] of Object.entries(nodes)) if (story(sp, nk) && lineReach(nodes, nodeActs(nk)) >= MIN_REACH) for (const [h, fr] of Object.entries(n.h)) if (!(n.x || []).includes(h)) opts.push([[b, nk, h], hard(fr)]);
       if (!opts.length) continue;
       const [b, nk, h] = pickW(opts), n = sp.boards[b][nk], hand = deal(h, b);
       if (hand) return { sp, b, nk, h, n, hand, fr: n.h[h], s: story(sp, nk), st: idx[sp.spot] ? idx[sp.spot].st : null };
@@ -64,11 +73,15 @@
     const dir = T.river ? 'river' : 'turn', idx = await loadData(dir + '/index');
     const names = Object.keys(idx).filter(k => (idx[k].dir || 'flop') === T.src && (T.st || []).includes(parseFloat(k.replace(/^t/, ''))));
     for (let tries = 0; tries < 20; tries++) {
-      const name = pick(names), [tf, fsp] = await Promise.all([loadData(dir + '/' + name), loadData(T.src + '/' + name)]), opts = [];
+      const name = pick(names), [tf, fsp, tt] = await Promise.all([loadData(dir + '/' + name), loadData(T.src + '/' + name), dir === 'river' ? loadData('turn/' + name) : null]), opts = [];
       const walk = (o, path, depth) => { for (const [k, v] of Object.entries(o)) depth ? walk(v, path.concat(k), depth - 1) : v.a.length > 1 && opts.push(path.concat(k)); };   // a node with one action is no decision
       walk(tf.boards, [], dir === 'turn' ? 3 : 5);
-      if (!opts.length) continue;
-      const path = pick(opts), nk = path[path.length - 1];
+      // reach of the whole line: the flop line in the flop file, the turn line in the turn file (river only), then the node itself
+      const reach = p => { const [b, fl, tc] = p, nk = p[p.length - 1], up = p.slice(0, -1).reduce((o, k) => o[k], tf.boards);
+        return lineReach(fsp.boards[b], fl.split('/')) * (tt ? lineReach(tt.boards[b] && tt.boards[b][fl] && tt.boards[b][fl][tc], p[3].split('/')) : 1) * lineReach(up, nodeActs(nk)); };
+      const live = opts.filter(p => reach(p) >= MIN_REACH);
+      if (!live.length) continue;
+      const path = pick(live), nk = path[path.length - 1];
       let raw = tf.boards; path.forEach(k => { raw = raw[k]; });
       const n = node(raw), [b, fl, tc] = path, tl = dir === 'river' ? path[3] : null, rc = dir === 'river' ? path[4] : null;
       const fbet = betOf(fl), tbet = tl ? betOf(tl) : 0, pot = +(fsp.pot + 2 * fbet + 2 * tbet).toFixed(1), stack = +(fsp.stack - fbet - tbet).toFixed(1);
