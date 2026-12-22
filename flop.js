@@ -77,8 +77,10 @@
       const walk = (o, path, depth) => { for (const [k, v] of Object.entries(o)) depth ? walk(v, path.concat(k), depth - 1) : v.a.length > 1 && opts.push(path.concat(k)); };   // a node with one action is no decision
       walk(tf.boards, [], dir === 'turn' ? 3 : 5);
       // reach of the whole line: the flop line in the flop file, the turn line in the turn file (river only), then the node itself
-      const reach = p => { const [b, fl, tc] = p, nk = p[p.length - 1], up = p.slice(0, -1).reduce((o, k) => o[k], tf.boards);
-        return lineReach(fsp.boards[b], fl.split('/')) * (tt ? lineReach(tt.boards[b] && tt.boards[b][fl] && tt.boards[b][fl][tc], p[3].split('/')) : 1) * lineReach(up, nodeActs(nk)); };
+      // a line whose flop board or turn nodes are not in the data cannot be checked, so it is not dealt (지식 12-22: 227 of 300 river questions were unchecked)
+      const reach = p => { const [b, fl, tc] = p, nk = p[p.length - 1], up = p.slice(0, -1).reduce((o, k) => o[k], tf.boards), tn = tt && tt.boards[b] && tt.boards[b][fl] && tt.boards[b][fl][tc];
+        if (!fsp.boards[b] || (tt && !tn)) return 0;
+        return lineReach(fsp.boards[b], fl.split('/')) * (tt ? lineReach(tn, p[3].split('/')) : 1) * lineReach(up, nodeActs(nk)); };
       const live = opts.filter(p => reach(p) >= MIN_REACH);
       if (!live.length) continue;
       const path = pick(live), nk = path[path.length - 1];
