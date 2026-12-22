@@ -14,7 +14,7 @@ const PAY = (() => {
     try {
       const { purchases } = await NP.getPurchases({ productType: SUBS });
       const on = (purchases || []).some(live);
-      store.set({ pro: on }); paintJuice(); return on;
+      store.set({ pro: on }); repaintPro(); return on;
     } catch (e) { return null; }
   }
   async function prices() {                        // replace the placeholder prices with the store's own, in the buyer's currency
@@ -33,7 +33,7 @@ const PAY = (() => {
     try {
       const t = await NP.purchaseProduct({ productIdentifier: SUB, planIdentifier: PLAN[k], productType: SUBS });
       if (t && t.purchaseState === '2') note('Payment pending. Pro turns on when the store confirms it.');
-      else { store.set({ pro: true }); paintJuice(); note('Pro is on. Thank you!'); sfx('buy'); setTimeout(() => $('#proSheet').classList.add('hidden'), 1200); }
+      else { store.set({ pro: true }); repaintPro(); note('Pro is on. Thank you!'); sfx('buy'); setTimeout(() => $('#proSheet').classList.add('hidden'), 1200); }
     } catch (e) {
       const c = (e && (e.code || e.message) || '') + '';
       note(/CANCEL/i.test(c) ? '' : /ALREADY_OWNED/.test(c) ? (await refresh(), 'You already have Pro.') : 'The store did not finish the purchase. Try again later.');

@@ -103,6 +103,8 @@ function spendJuice(ok) {
   store.set({ juice: n - 1, juiceT: n >= JUICE_MAX ? Date.now() : store.get().juiceT || Date.now() });
   paintJuice(); sfx('pop'); ok();
 }
+// Pro changed (developer mode, a purchase, or the store's purchase list at launch/resume): repaint what depends on it
+function repaintPro() { paintJuice(); if (current === 'lobby') drawLobby(); }
 function paintJuice() {
   const b = $('#juice'); if (!b) return;
   const show = ['home', 'lobby', 'academy', 'place'].includes(current);
@@ -146,20 +148,34 @@ function fit() {
   st.style.transform = `translateX(-50%) scale(${s})`;
 }
 addEventListener('resize', fit); fit(); setTimeout(fit, 300);
-// the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy...); in the store app the status bar
-// takes the colour at the top of the screen (12-22: a paper-coloured strip showed above dark screens)
-const colAt = (x, y) => { let e = document.elementFromPoint(x, y);
-  while (e && e !== document.body) { const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) return bg; e = e.parentElement; }   // opaque colours only (see-through ones are rgba)
-  return 'rgb(243, 238, 228)'; };
+// the bands around the stage take the colour of what is on screen (dark Bar/Gallery/Lab, paper Academy, night street...). A point can sit on
+// a drawn canvas (the street sky), so canvases are read pixel by pixel; otherwise the first opaque background under the point counts.
+const PAPER = 'rgb(243, 238, 228)';
+function colAt(x, y) {
+  for (const e of document.elementsFromPoint(x, y)) {
+    if (e === document.body || e === document.documentElement) break;
+    if (e.tagName === 'CANVAS' && e.width) try {
+      const r = e.getBoundingClientRect(), d = e.getContext('2d').getImageData(Math.min(e.width - 1, Math.max(0, (x - r.left) / r.width * e.width | 0)), Math.min(e.height - 1, Math.max(0, (y - r.top) / r.height * e.height | 0)), 1, 1).data;
+      if (d[3] > 250) return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+    } catch (err) {}
+    const bg = getComputedStyle(e).backgroundColor; if (/^rgb\(/.test(bg)) return bg;   // opaque colours only (see-through ones are rgba)
+  }
+  return PAPER;
+}
+const hexOf = c => '#' + c.match(/\d+/g).slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase();
 let barCol = '';
 setInterval(() => {
   if (document.hidden) return;
-  const r = $('#stage').getBoundingClientRect(), col = colAt(r.left + 2, r.top + r.height / 2);
-  if (document.documentElement.style.backgroundColor !== col) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = col;
-  const SB = NATIVE && Capacitor.Plugins && Capacitor.Plugins.StatusBar, top = SB && colAt(r.left + r.width / 2, r.top + 2);
-  if (!SB || top === barCol) return;
-  barCol = top; const [R, G, B] = top.match(/\d+/g).map(Number), hex = '#' + [R, G, B].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-  SB.setBackgroundColor({ color: hex }).catch(() => {}); SB.setStyle({ style: R * .3 + G * .59 + B * .11 < 140 ? 'DARK' : 'LIGHT' }).catch(() => {});   // DARK = light icons
+  const r = $('#stage').getBoundingClientRect(), top = colAt(r.left + r.width / 2, r.top + 3), mid = colAt(r.left + 3, r.top + r.height / 2), bot = colAt(r.left + r.width / 2, r.bottom - 3);
+  // web page around the stage: top colour above, the screen's edge colour beside, bottom colour below
+  const bg = `linear-gradient(${top} 0 ${r.top}px, ${mid} ${r.top}px ${r.bottom}px, ${bot} ${r.bottom}px)`;
+  if (document.documentElement.style.background !== bg) { document.documentElement.style.background = bg; document.body.style.background = 'transparent'; }
+  // store app: the system bar areas outside the web view (Android pads the web view there) take the top / bottom colours through the
+  // app's own FFNative plugin (MainActivity.java); the status bar icons turn light on dark screens
+  const key = top + bot; if (!NATIVE || key === barCol) return; barCol = key;
+  const P = Capacitor.Plugins || {}, [R, G, B] = top.match(/\d+/g).map(Number);
+  if (P.FFNative) P.FFNative.setBars({ top: hexOf(top), bottom: hexOf(bot) }).catch(() => {});
+  if (P.StatusBar) { P.StatusBar.setBackgroundColor({ color: hexOf(top) }).catch(() => {}); P.StatusBar.setStyle({ style: R * .3 + G * .59 + B * .11 < 140 ? 'DARK' : 'LIGHT' }).catch(() => {}); }   // DARK = light icons
 }, 500);
 
 // ---------- sound ----------
@@ -431,7 +447,7 @@ $$('.tog').forEach(t => t.onclick = () => {
     clearTimeout(t); t = setTimeout(() => n = 0, 1500);
     if (++n < 10) return; n = 0;
     const v = !unlocked();
-    if (v && NATIVE && !await devCodeOk()) { const e = $('#setNote'); e.textContent = 'Wrong code'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000); return; } store.set({ dev: v }); sfx(v ? 'unlock' : 'tap'); buzz(30);
+    if (v && NATIVE && !await devCodeOk()) { const e = $('#setNote'); e.textContent = 'Wrong code'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000); return; } store.set({ dev: v }); repaintPro(); sfx(v ? 'unlock' : 'tap'); buzz(30);   // the ∞ PRO pill and the lobby locks change at once (12-22: the pill stayed until the next screen)
     const e = $('#setNote'); e.textContent = v ? 'Developer mode ON' : 'Developer mode OFF'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000);
   }; }
 
