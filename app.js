@@ -402,7 +402,7 @@ let backArmed = false;
 const armBack = () => { if (!backArmed && BACK[current]) { history.pushState({ bc: 1 }, ''); backArmed = true; } };
 // one back step: an open sheet or pop-up closes first; the table entry scene cannot be skipped (user 12-22). false = nothing left (the street)
 function sysBack() {
-  if ($('#ent')) return true;
+  if ($('#ent') || (window.BC_STORY && BC_STORY.walking())) return true;   // also while the peach walks to a door (before the scene starts)
   const pop = $('.soonPop'); if (pop) { pop.remove(); return true; }
   for (const [sh, btn] of [['#settings', '#closeSet'], ['#proSheet', '#proClose']]) if (!$(sh).classList.contains('hidden')) { $(btn).click(); return true; }
   if (!$('#range').classList.contains('hidden')) { $('#range').classList.add('hidden'); return true; }

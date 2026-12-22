@@ -927,7 +927,7 @@
     };
     requestAnimationFrame(loop);
   })();
-  window.BC_STORY = { openPlace, clearPlace, placeBg, setMood: m => { SV.M = m; } };
+  window.BC_STORY = { openPlace, clearPlace, placeBg, walking: () => !!SV.walk, setMood: m => { SV.M = m; } };
   const play = $('#play'), old = play.onclick;
   play.onclick = () => store.get().tut ? old() : startChapter(0);
 })();
