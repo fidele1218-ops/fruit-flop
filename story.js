@@ -414,7 +414,7 @@
       ...lines.map(({ say }) => ({ say })), { say: `Most bets: ${top[0].say.split(' (')[0].toLowerCase()}. Fewest: ${top[top.length - 1].say.split(' (')[0].toLowerCase()}.` }];
   }
   // stepping stones (user 12-17): each tab is one path; the next unfinished chapter is the stone in focus,
-  // finished ones replay any time. With LOCKS off (app.js, the default since 12-23) every stone is open.
+  // finished ones replay any time. With LOCKS off (app.js) every stone is open.
   function drawAcademy() {
     const p = prog(), all = unlocked(), tab = drawAcademy.tab || 0; let num = 0, cur = -1;
     $('#acTabs').innerHTML = TABS.map(([, t, ic, col, soon], k) => `<button class="${k === tab ? 'on' : ''}${soon ? ' soon' : ''}" data-t="${k}" style="--c:${col}"><i>${ic}</i><span>${t}</span></button>`).join('');

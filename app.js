@@ -65,9 +65,10 @@ const store = {
   set(p) { try { localStorage.setItem('ppals', JSON.stringify(Object.assign(store.get(), p))); } catch (e) {} }
 };
 const opt = k => store.get()[k] !== false;
-// The app is free (user 12-23): no Pro, no Juice. Order locks (tables open after 10/10 on the one before, Academy chapters in
-// order) are off too; set LOCKS = true to bring them back. The paid build is kept on branch claude/pro-billing-bc-v296.
-const LOCKS = false;
+// The app is free (user 12-23): no Pro, no Juice. Progress still opens things one by one (user 12-23): tables in order (10/10 on the
+// one before), Academy chapters in order; Bar, Gallery and Range Lab always open. LOCKS = false opens everything.
+// The paid build is kept on branch claude/pro-billing-bc-v296.
+const LOCKS = true;
 const unlocked = () => !LOCKS;
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());   // the store app (Android/iOS), not the web app
 // best run per table in store.best (a run of PASS% or more counts as a good run)
@@ -78,7 +79,7 @@ const bestOf = id => (store.get().best || {})[id] || 0;
 // the system); target=_blank alone opens nothing inside the web view
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.privacy'); if (a && NATIVE) { e.preventDefault(); location.href = a.href; } });
 // tables open in order inside each lobby row (user 12-21): a table opens once the one before it had a perfect run (10/10).
-// The first table of a row is always open; with LOCKS off (the default) every table is.
+// The first table of a row is always open; with LOCKS off every table is.
 function prevTable(T) {
   const K = T.kind || 'cash'; let prev = null, row = null;
   for (const t of TABLES) {
