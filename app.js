@@ -42,8 +42,8 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 't15', kind: 'tourney', name: 'Tourney 15', sub: '15bb · open, limp, call, 3-bet, all-in', mark: '15', felt: '#FFC4A0', data: 'tourney', dead: 1, filter: s => s.st === 15 },
   { id: 'tpush', kind: 'tourney', name: 'Push/Fold 10', sub: '4-10bb · all-in, call, SB limp', mark: '10', felt: '#FFB8A0', data: 'tourney', dead: 1, filter: s => s.st <= 10 },
   { id: 'tmain', kind: 'tourney', name: 'Main Event', sub: '4-40bb · every spot', mark: '🏆', felt: '#2E2A3A', data: 'tourney', dead: 1 },
-  { id: 'bubble', kind: 'tourney', row: 'ICM', pro: 1, name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
-  { id: 'ftable', kind: 'tourney', pro: 1, name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
+  { id: 'bubble', kind: 'tourney', row: 'ICM', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
+  { id: 'ftable', kind: 'tourney', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] })),
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
   { id: 'triver', kind: 'tourney', row: 'River', name: 'River tables', sub: '15-40bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
@@ -65,66 +65,20 @@ const store = {
   set(p) { try { localStorage.setItem('ppals', JSON.stringify(Object.assign(store.get(), p))); } catch (e) {} }
 };
 const opt = k => store.get()[k] !== false;
-if (store.get().locks === false && store.get().dev === undefined) store.set({ dev: true });   // old 'Locks off' = developer mode (everything open)
+// The app is free (user 12-23): no Pro, no Juice. Order locks (tables open after 10/10 on the one before, Academy chapters in
+// order) are off too; set LOCKS = true to bring them back. The paid build is kept on branch claude/pro-billing-bc-v296.
+const LOCKS = false;
+const unlocked = () => !LOCKS;
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());   // the store app (Android/iOS), not the web app
-const unlocked = () => store.get().dev === true;
-// in the store app, turning developer mode on asks for the owner's code (only its salted SHA-256 is here), so it cannot hand out Pro (12-22)
-const DEV_HASH = '684c768d46913bf5e2d628ac337f1e8ec9fdae4c660a0b762102f549fcea93d8';
-function askDevCode() {   // the WebView in the store app has no prompt(): a small field under the switches instead
-  return new Promise(res => {
-    const f = document.createElement('form'); f.className = 'devCode';
-    f.innerHTML = '<input type="password" autocomplete="off" placeholder="Developer code"><button>OK</button>';
-    $('#setNote').before(f); const i = f.querySelector('input'); i.focus();
-    f.onsubmit = e => { e.preventDefault(); f.remove(); res(i.value); };
-  });
-}
-async function devCodeOk() {
-  const c = ((await askDevCode()) || '').trim().toLowerCase(); if (!c) return false;
-  try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fruitflop-dev:' + c)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === DEV_HASH; } catch (e) { return false; }
-}
-const togOn = k => k === 'dev' ? store.get().dev === true : opt(k);                                    // settings: Locks off = every table, chapter and talk open
 // best run per table in store.best (a run of PASS% or more counts as a good run)
 const PASS = 80;
 const bestOf = id => (store.get().best || {})[id] || 0;
 
-// ---------- Juice + Pro (user 12-17): every table entry, new lesson and Bar story costs 1 Juice ----------
-// Juice refills 1 every 10 minutes up to 10. Pro (monthly / yearly) = unlimited Juice, Range Lab, flop tables. Developer mode acts as Pro.
-const JUICE_MAX = 10, JUICE_MS = 6e5;   // 1 every 10 minutes (user 12-22: an hour was too slow); counted from the clock, so it refills while the app is closed too
-const isPro = () => store.get().pro === true || unlocked();
-function juice() {
-  const sv = store.get(); let n = sv.juice == null ? JUICE_MAX : sv.juice, t = sv.juiceT || Date.now();
-  if (n < JUICE_MAX) { const k = Math.floor((Date.now() - t) / JUICE_MS); if (k > 0) { n = Math.min(JUICE_MAX, n + k); t = n >= JUICE_MAX ? Date.now() : t + k * JUICE_MS; store.set({ juice: n, juiceT: t }); } }
-  return n;
-}
-const nextJuice = () => { const t = store.get().juiceT || Date.now(), m = Math.max(1, Math.ceil((JUICE_MS - (Date.now() - t)) / 6e4)); return m >= 60 ? '1h' : m + 'm'; };
-function spendJuice(ok) {
-  if (isPro()) return ok();
-  const n = juice(); if (n <= 0) { sfx('nope'); buzz([20, 30, 20]); return showPro('juice'); }
-  store.set({ juice: n - 1, juiceT: n >= JUICE_MAX ? Date.now() : store.get().juiceT || Date.now() });
-  paintJuice(); sfx('pop'); ok();
-}
-// Pro changed (developer mode, a purchase, or the store's purchase list at launch/resume): repaint what depends on it
 // privacy policy links: in the store app a link to another site opens the phone's browser (Capacitor hands navigations off the app to
 // the system); target=_blank alone opens nothing inside the web view
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.privacy'); if (a && NATIVE) { e.preventDefault(); location.href = a.href; } });
-function repaintPro() { paintJuice(); if (current === 'lobby') drawLobby(); }
-function paintJuice() {
-  const b = $('#juice'); if (!b) return;
-  const show = ['home', 'lobby', 'academy', 'place'].includes(current);
-  b.classList.toggle('hidden', !show); if (!show) return;
-  if (isPro()) { b.innerHTML = '🧃 <b>∞</b><small>PRO</small>'; return; }
-  const n = juice(); b.innerHTML = `🧃 <b>${n}</b>/${JUICE_MAX}${n < JUICE_MAX ? `<small>+1 in ${nextJuice()}</small>` : ''}`;
-}
-function showPro(why) {
-  const n = juice();
-  $('#proWhy').textContent = { juice: 'Out of Juice. It refills 1 every 10 minutes, or go Pro and never wait.', lab: 'Each Range Lab spot costs 1 Juice after your free visit. Pro keeps it open.', flop: 'Flop, turn and river tables are part of Pro.', icm: 'ICM tables are part of Pro.' }[why] || 'Train without limits.';
-  $('#proJ').innerHTML = isPro() ? 'Pro is on' : `🧃 ${n}/${JUICE_MAX}${n < JUICE_MAX ? ` · next in ${nextJuice()}` : ''}`;
-  $('#proNote').textContent = 'Juice refills 1 every 10 minutes, up to 10.';
-  $('#proSheet').classList.remove('hidden'); reactRv('proRv', 'F_Hero', why === 'juice' ? 'cry' : 'wave');   // your peach peeks over the sheet
-}
-setInterval(paintJuice, 30000);
 // tables open in order inside each lobby row (user 12-21): a table opens once the one before it had a perfect run (10/10).
-// The first table of a row is always open; developer mode opens everything. Flop/turn/river and ICM tables also need Pro.
+// The first table of a row is always open; with LOCKS off (the default) every table is.
 function prevTable(T) {
   const K = T.kind || 'cash'; let prev = null, row = null;
   for (const t of TABLES) {
@@ -429,7 +383,7 @@ const armBack = () => { if (!backArmed && BACK[current]) { history.pushState({ b
 function sysBack() {
   if ($('#ent') || (window.BC_STORY && BC_STORY.walking())) return true;   // also while the peach walks to a door (before the scene starts)
   const pop = $('.soonPop'); if (pop) { pop.remove(); return true; }
-  for (const [sh, btn] of [['#settings', '#closeSet'], ['#proSheet', '#proClose']]) if (!$(sh).classList.contains('hidden')) { $(btn).click(); return true; }
+  for (const [sh, btn] of [['#settings', '#closeSet']]) if (!$(sh).classList.contains('hidden')) { $(btn).click(); return true; }
   if (!$('#range').classList.contains('hidden')) { $('#range').classList.add('hidden'); return true; }
   if (BACK[current]) { $(BACK[current]).click(); return true; }
   return false;
@@ -437,29 +391,19 @@ function sysBack() {
 addEventListener('popstate', () => { backArmed = false; sysBack(); armBack(); });
 // store app: Android's back button goes through the Capacitor App plugin (without it the app closes at once); only the street closes the app
 { const A = NATIVE && Capacitor.Plugins && Capacitor.Plugins.App; if (A) A.addListener('backButton', () => { if (!sysBack()) A.exitApp(); }); }
-{ const mo = new MutationObserver(() => setTimeout(() => { armBack(); paintJuice(); })); $$('.screen').forEach(s => mo.observe(s, { attributes: true, attributeFilter: ['class'] })); }   // screens only
+{ const mo = new MutationObserver(() => setTimeout(armBack)); $$('.screen').forEach(s => mo.observe(s, { attributes: true, attributeFilter: ['class'] })); }   // screens only
 
 // ---------- home ----------
 $('#play').onclick = () => go('lobby');
 $('#gear').onclick = () => { sfx('tap'); paintToggles(); $('#settings').classList.remove('hidden'); reactRv('setRv', 'F_Hero', 'wave'); };   // your peach looks over the sheet
 $('#closeSet').onclick = () => { sfx('tap'); $('#settings').classList.add('hidden'); };
-function paintToggles() { $$('.tog').forEach(t => t.classList.toggle('on', togOn(t.dataset.k))); }
+function paintToggles() { $$('.tog').forEach(t => t.classList.toggle('on', opt(t.dataset.k))); }
 $$('.tog').forEach(t => t.onclick = () => {
-  const k = t.dataset.k, v = !togOn(k); store.set({ [k]: v }); sfx('tap');
+  const k = t.dataset.k, v = !opt(k); store.set({ [k]: v }); sfx('tap');
   paintToggles(); REACT.setRv && REACT.setRv.then(r => fire(r, ({ music: ['sink', 'cheer'], sfx: ['shrug', 'nod'], vibe: ['nod', 'nervous'] }[k] || ['shrug', 'wow'])[+v]));   // and has an opinion on every switch
   if (k === 'music') bgm(); if (k === 'vibe' && v) buzz(20);
   if (k === 'bg2') { Object.keys(BG).forEach(id => { BG[id].r && BG[id].r.cleanup(); delete BG[id]; }); roomAb = null; }   // rooms rebuild with the other set next time they show
 });
-// hidden developer mode (everything open): tap the word "Sound" in Settings 10 times in a row; same again turns it off
-{ let n = 0, t = 0;
-  $('#sfxLab').onclick = async () => {
-    clearTimeout(t); t = setTimeout(() => n = 0, 1500);
-    if (++n < 10) return; n = 0;
-    const v = !unlocked();
-    if (v && NATIVE && !await devCodeOk()) { const e = $('#setNote'); e.textContent = 'Wrong code'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000); return; } store.set({ dev: v }); repaintPro(); sfx(v ? 'unlock' : 'tap'); buzz(30);   // the ∞ PRO pill and the lobby locks change at once (12-22: the pill stayed until the next screen)
-    const e = $('#setNote'); e.textContent = v ? 'Developer mode ON' : 'Developer mode OFF'; clearTimeout(e.t); e.t = setTimeout(() => e.textContent = '', 2000);
-  }; }
-
 // ---------- lobby ----------
 function drawLobby() {
   const box = $('#tables'); box.innerHTML = '';
@@ -469,12 +413,12 @@ function drawLobby() {
   let row = null;
   TABLES.filter(T => (T.kind || 'cash') === K).forEach(T => {
     if (T.row && T.row !== row) { row = T.row; const h = document.createElement('div'); h.className = 'secT'; h.innerHTML = `<span>${row}</span>`; box.appendChild(h); }
-    const best = bestOf(T.id), pro = !!(T.flop || T.pro), gate = !T.soon && !cleared(T), open = !T.soon && !gate && (!pro || isPro());   // in order; flop/turn/river and ICM tables = Pro (user 12-22)
+    const best = bestOf(T.id), gate = !T.soon && !cleared(T), open = !T.soon && !gate;   // in order only when LOCKS is on
     const b = document.createElement('button');
     b.className = 'tbl' + (T.soon ? ' soon' : open ? '' : ' locked');
     // a poker chip with the stack, the name with its depth, the moves you practise as one line of dots, and on the right what it costs and your best
     const [depth, moves = ''] = T.sub.split(' · '), dark = parseInt(T.felt.slice(1, 3), 16) < 128;
-    const tag = T.soon ? '<span class="tg">Soon</span>' : gate ? '<span class="tg lk">🔒</span>' : !open ? '<span class="tg pro">PRO</span>' : isPro() ? '' : '<span class="tg">🧃 1</span>';
+    const tag = T.soon ? '<span class="tg">Soon</span>' : gate ? '<span class="tg lk">🔒</span>' : '';
     const need = gate ? `<div class="need">Clear ${prevTable(T).name} 10/10 to open</div>` : '';
     b.innerHTML = `<div class="mk${dark ? ' dk' : ''}${String(T.mark).length > 2 ? ' l3' : ''}" style="--f:${T.felt}"><b>${T.mark}</b></div>
       <div class="tx"><div class="nm">${T.name} <small>${depth}</small></div><div class="sb">${moves.split(', ').map(m => `<i>${m}</i>`).join('')}</div>${need}</div>
@@ -482,9 +426,8 @@ function drawLobby() {
     b.onclick = () => {
       const host = t => window.BC_HOST && BC_HOST('lobby', t);   // the pineapple at the top of the list reacts
       if (T.soon) { sfx('nope'); host('shrug'); return; }
-      if (open) { host('correct'); return spendJuice(() => startTable(T)); }
-      if (gate) { sfx('nope'); host('shake'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); return; }
-      sfx('nope'); host('shake'); showPro(T.flop ? 'flop' : 'icm');
+      if (open) { host('correct'); return startTable(T); }
+      sfx('nope'); host('shake'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
     };
     box.appendChild(b);
   });
@@ -946,7 +889,7 @@ $('#next').onclick = () => {
   }
   G.T.flop ? newFlopHand() : newHand();
 };
-$('#again').onclick = () => { sfx('tap'); spendJuice(() => { Object.assign(G.st, { runN: 0, runPts: 0, runLoss: 0 }); G.T.flop ? newFlopHand() : newHand(); }); };   // a new run = a new entry
+$('#again').onclick = () => { sfx('tap'); Object.assign(G.st, { runN: 0, runPts: 0, runLoss: 0 }); G.T.flop ? newFlopHand() : newHand(); };
 $('#toLobby').onclick = () => { leave(); };
 $('#leave').onclick = () => leave();
 // Rive draws only what is on screen: the seats and the room stop when you leave the table, the faces on a sheet stop when it closes
@@ -956,7 +899,7 @@ $('#leave').onclick = () => leave();
   watch('#table', () => [roomR, ...Object.values(CHARS).map(c => c.rive)]);
   watch('#result', () => [REACT.heroRv]);
   watch('#runEnd', () => [REACT.dealerRv, REACT.runHeroRv]);
-  watch('#proSheet', () => [REACT.proRv]); watch('#settings', () => [REACT.setRv]); watch('#range', () => [REACT.rangeRv]);
+  watch('#settings', () => [REACT.setRv]); watch('#range', () => [REACT.rangeRv]);
 }
 function leave() { G.timers.forEach(clearTimeout); go('lobby'); }
 $('#mute').onclick = () => { const on = !(opt('sfx') || opt('music')); store.set({ sfx: on, music: on }); $('#mute').textContent = on ? '🔊' : '🔇'; bgm(); };
@@ -997,15 +940,10 @@ function labLink(p) {
   if (p) Promise.resolve(p).then(c => { if (c && G.st.deal === deal) { b.ctx = c; b.classList.remove('hidden'); } }).catch(() => {});
 }
 $('#labBtn').onclick = () => { sfx('tap'); if ($('#labBtn').ctx) BC_LAB.open('table', $('#labBtn').ctx); };
-$('#juice').onclick = () => { sfx('tap'); showPro(); };
-$('#proClose').onclick = () => { sfx('tap'); $('#proSheet').classList.add('hidden'); };
-$$('#proSheet .proPlans button').forEach(b => b.onclick = () => { sfx('tap'); REACT.proRv && REACT.proRv.then(r => fire(r, b.dataset.p === 'y' ? 'wow' : 'correct')); PAY.buy(b.dataset.p); });   // pay.js: Google Play subscription
-$('#proRestore').onclick = () => { sfx('tap'); PAY.restore(); };
-$('#proManage').onclick = () => { sfx('tap'); PAY.manage(); };
 $('#rangeBtn').onclick = () => { G.T.flop ? showFlopRange() : showRange(false); reactRv('rangeRv', 'F_Dex', 'sig'); REACT.rangeRv.then(r => r && stand(r)); };   // the blueberry checks the chart against its notes
 $('#closeRange').onclick = () => { sfx('tap'); $('#range').classList.add('hidden'); };
 
-go('home'); paintJuice();   // launch straight onto the street (story + WALK IN screen removed, user 12-17)
+go('home');   // launch straight onto the street (story + WALK IN screen removed, user 12-17)
 $('#mute').textContent = opt('sfx') || opt('music') ? '🔊' : '🔇';
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 3000));
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });   // a new version took over: reload once to show it   // after first paint, so install doesn't compete with it

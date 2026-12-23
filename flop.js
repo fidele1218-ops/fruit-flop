@@ -55,7 +55,7 @@
     throw new Error('no flop question');
   }
 
-  // ---------- turn + river tables (user 12-21: Pro, like the flop): tools/app/build_turn.py, build_river.py ----------
+  // ---------- turn + river tables (user 12-21): tools/app/build_turn.py, build_river.py ----------
   // {boards: {flop: {flopLine: {turnCard: {node: {a, f, k, h, e}}}}}}; node 'root' = OOP first on the turn, 'Check' = IP after a check,
   // 'Bet X' = IP facing OOP's bet. k = class indices (chr 48 + index in HANDS), h = % per class per action, e = EV per class per action in 0.1bb.
   // Pot and stacks come from the spot's flop file (data/flop or data/tflop).

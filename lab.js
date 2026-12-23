@@ -153,8 +153,7 @@
       pay(() => { const k = b.dataset.s; L.edit = false; L.st = L.idx[k].st; L.kind = /3bp$/.test(k) ? '3bp' : 'srp'; load(k); });
     });
   };
-  // the first visit is free; after that every spot you open costs 1 Juice (the one you walk in with too). Pro = unlimited (user 12-17)
-  const pay = f => L.free || isPro() ? f() : spendJuice(f);
+  const pay = f => f();   // free app (12-23): opening a spot costs nothing
 
   // one action: the actor keeps each hand in proportion to how often it takes that action
   function act(k, quiet) {
@@ -213,8 +212,8 @@
     draw();
   }
   function open(from = 'home', ctx) {
-    const free = !store.get().labUsed; store.set({ labUsed: 1 }); L = Object.assign(L || {}, { free });
-    return free || isPro() ? enter(from, ctx) : new Promise(r => spendJuice(() => r(enter(from, ctx))));
+    L = L || {};
+    return enter(from, ctx);
   }
   async function enter(from, ctx) {
     $('#place .topbar .icon').dataset.go = from;

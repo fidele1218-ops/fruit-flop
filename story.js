@@ -413,8 +413,8 @@
     return [{ say: 'Cash 100bb. The Button opens, the BB calls, the BB checks the flop. How often should the Button bet?' }, { say: `It depends on the board. Here is what the solver does over ${Object.keys(sp.boards).length} flops.` },
       ...lines.map(({ say }) => ({ say })), { say: `Most bets: ${top[0].say.split(' (')[0].toLowerCase()}. Fewest: ${top[top.length - 1].say.split(' (')[0].toLowerCase()}.` }];
   }
-  // stepping stones (user 12-17): each tab is one path; the next unfinished chapter is the stone in focus (1 Juice to start),
-  // finished ones replay free, the rest wait. Developer mode / Pro: every stone open.
+  // stepping stones (user 12-17): each tab is one path; the next unfinished chapter is the stone in focus,
+  // finished ones replay any time. With LOCKS off (app.js, the default since 12-23) every stone is open.
   function drawAcademy() {
     const p = prog(), all = unlocked(), tab = drawAcademy.tab || 0; let num = 0, cur = -1;
     $('#acTabs').innerHTML = TABS.map(([, t, ic, col, soon], k) => `<button class="${k === tab ? 'on' : ''}${soon ? ' soon' : ''}" data-t="${k}" style="--c:${col}"><i>${ic}</i><span>${t}</span></button>`).join('');
@@ -425,13 +425,13 @@
       const r = p[c.id], done = r >= AC_PASS, st = c.soon ? 'lock' : c.open || done ? 'done' : cur < 0 ? (cur = i, 'cur') : all ? 'open' : 'lock';
       const x = X[num % 4]; num++;
       return `<div class="acStep s-${st}" style="--x:${x}px"><button class="acCh${st === 'lock' ? ' lock' : ''}${done ? ' done' : ''}" data-i="${i}" data-s="${st}"><b>${c.open ? '📖' : num}</b><em>${c.name}</em></button>
-        ${st === 'cur' ? `<div class="acCur"><small>${c.sub}</small><button class="pill hot" data-go="${i}">Start${isPro() ? '' : ' · 🧃 1'}</button></div>` : `<div class="acLab">${c.soon ? 'Coming soon' : done && !c.open ? '★ ' + r + '%' : ''}</div>`}</div>`;
+        ${st === 'cur' ? `<div class="acCur"><small>${c.sub}</small><button class="pill hot" data-go="${i}">Start</button></div>` : `<div class="acLab">${c.soon ? 'Coming soon' : done && !c.open ? '★ ' + r + '%' : ''}</div>`}</div>`;
     }).join('')}</div>`;
     const run = (i, st) => {
       const c = CHAPTERS[i];
       if (st === 'lock') { sfx('nope'); buzz([20, 30, 20]); hostFire('academy', 'shake'); const b = $(`#acList .acCh[data-i="${i}"]`); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
       if (c.open) { sfx('tap'); return c.open(); }
-      if (st === 'cur') return spendJuice(() => startChapter(i));
+      if (st === 'cur') return startChapter(i);
       startChapter(i);
     };
     $$('#acList .acCh').forEach(b => b.onclick = () => run(+b.dataset.i, b.dataset.s));
@@ -676,7 +676,7 @@
     $('#rpPlay').onclick = () => { sfx('tap'); if (playing) stop(); else { playing = true; $('#rpPlay').textContent = '❚❚'; tick(); } };
     paint(); timer = setTimeout(tick, dur(0)); BS.timers.push(timer);
   }
-  // one story per Juice, unseen first
+  // unseen stories first
   const BAR_KF = { review: x => !!x.replay, hand: x => x.kind === 'hand' && !x.replay };
   function nextBarCard(B, names) {
     bsClear(); BS.mode = 'idle'; BS.bub = []; BS.say = null; BS.dim = 0; BS.note = ''; BS.unit = '';
@@ -695,8 +695,8 @@
       // end: the take under the last line, and the ◀ ▶ row turns into ↺ + Another story (no full text dump, nothing new below)
       if (c.take) $('#rpCap').insertAdjacentHTML('afterend', `<p class="take">${c.take}</p>`);
       box.classList.add('done');
-      box.insertAdjacentHTML('beforeend', `<div id="rpEnd"><button class="pill ghost" id="barAgain" aria-label="Watch again">↺</button><button class="pill" id="barNext">Another story${isPro() ? '' : ' · 🧃 1'}</button></div>`);
-      $('#barNext').onclick = () => spendJuice(() => nextBarCard(B, names));   // each story costs 1 Juice (user 12-17)
+      box.insertAdjacentHTML('beforeend', `<div id="rpEnd"><button class="pill ghost" id="barAgain" aria-label="Watch again">↺</button><button class="pill" id="barNext">Another story</button></div>`);
+      $('#barNext').onclick = () => nextBarCard(B, names);
       $('#barAgain').onclick = () => { sfx('tap'); box.classList.remove('done'); $$('#barCard .take,#rpEnd').forEach(x => x.remove()); $('#rpAgain').click(); };
     };
     const bx = seat ? (seat.offsetLeft + seat.offsetWidth / 2) * W / $('#barStage').clientWidth : 195;
@@ -847,7 +847,7 @@
   const PLACES = [
     { name: 'Academy', ri: 'academy', ic: '🎓', go: () => $('#acad').click() },
     { name: 'Casino', ri: 'casino', ic: '🎰', go: () => { window.LOBBY = store.get().gym || 'cash'; $('#play').click(); } },   // Cash + Tournament tables inside (user 12-17)
-    { name: 'The Bar', ri: 'bar', ic: '🍺', go: () => spendJuice(() => openPlace('bar')) },
+    { name: 'The Bar', ri: 'bar', ic: '🍺', go: () => openPlace('bar') },
     { name: 'Gallery', ri: 'museum', ic: '🖼', go: () => openPlace('museum') },
     { name: 'Range Lab', short: 'Lab', ic: '🧪', go: () => window.BC_LAB && BC_LAB.open() },
     { name: 'The Tower', short: 'Tower', ic: '🗼', go: () => soon('The Tower', 'Fruit Duel: climb floor by floor and beat each fruit heads-up. The watermelon waits at the top.') },   // coming soon (user 12-22)
