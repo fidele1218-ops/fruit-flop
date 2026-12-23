@@ -73,12 +73,15 @@
   // action shares the range implies at a node, to compare with the solver's own (the data check)
   const implied = (w, ub, m, n) => { const t = new Array(n).fill(0); let all = 0; w.forEach((x, i) => { const f = m(i); if (!x || !f) return; const s = f.reduce((a, b) => a + b, 0) || 1, c = x * COMBOS(HANDS[i]) * ub[i]; f.forEach((v, k) => t[k] += c * v / s); all += c; }); return t.map(x => all ? x / all * 100 : 0); };
   const groups = (w, ub, gr) => { const t = [0, 0, 0, 0]; let all = 0; w.forEach((x, i) => { const c = x * COMBOS(HANDS[i]) * ub[i]; t[gr[i]] += c; all += c; }); return t.map(x => all ? x / all * 100 : 0); };
+  // 3-bet pots are off until they are re-solved (doc 28: cash 60/100bb trees have no 5-bet all-in, so the opener's call vs a 3-bet is likely off); set true to bring them back
+  const SHOW_3BP = false;
   const PREM = ['AA', 'KK', 'QQ', 'AKs', 'AKo'].map(h => HANDS.indexOf(h));
 
   // ---------- one hand: every number on screen comes from here (tools/test/lab_check.js runs it on every spot and flop) ----------
   // returns null when the line cannot be shown exactly on this board
   function build(cash, sp, st, board, me) {
     const oop = sp.oop, ip = sp.ip, op = sp.opener, other = op === oop ? ip : oop, three = sp.kind === '3bp';
+    if (three && !SHOW_3BP) return null;
     me = me === oop || me === ip ? me : ip; const opp = me === oop ? ip : oop;
     // preflop: open, then call or 3-bet, then (3-bet pot) the opener calls
     const rfi = findPre(cash, st, op, []); if (!rfi) return null;
@@ -242,7 +245,7 @@
     const z = document.createElement('div'); z.id = 'rlZoom';
     z.innerHTML = `<div class="sheetBox"><div class="rlZh"><b>Table</b><button class="icon" aria-label="Close">✕</button></div><p class="rlZs">6-max cash. The seats change every hand.</p>
       <b class="rlLab">Stack</b><div class="rlChips">${stacks.map(x => `<button data-st="${x}" class="${x === L.st ? 'on' : ''}">${x}bb</button>`).join('')}</div>
-      <b class="rlLab">Pot</b><div class="rlChips">${[['srp', 'Open + call'], ['3bp', '3-bet pot']].map(([k, t]) => `<button data-pk="${k}" class="${k === L.kind ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <b class="rlLab">Pot</b><div class="rlChips">${[['srp', 'Open + call'], ['3bp', '3-bet pot']].filter(([k]) => SHOW_3BP || k !== '3bp').map(([k, t]) => `<button data-pk="${k}" class="${k === L.kind ? 'on' : ''}">${t}</button>`).join('')}</div>
       <button class="pill hot" id="rlGo">Deal</button></div>`;
     $('#place').appendChild(z);
     z.onclick = e => { if (e.target === z || e.target.closest('.icon')) { sfx('tap'); z.remove(); } };
@@ -272,7 +275,8 @@
     $('#plBody').innerHTML = '<div id="lab"><div id="lbTop"></div><div id="lbMain"><p class="fqSub">Loading…</p></div></div>';
     (L.rv || []).forEach(r => r && r.cleanup()); L.rv = null;
     L.idx = await loadData('flop/index');
-    if (ctx && L.idx[ctx.spot]) { L.st = L.idx[ctx.spot].st; L.kind = /3bp$/.test(ctx.spot) ? '3bp' : 'srp'; return newHand(ctx); }
+    if (!SHOW_3BP) L.kind = 'srp';
+    if (ctx && L.idx[ctx.spot] && (SHOW_3BP || !/3bp$/.test(ctx.spot))) { L.st = L.idx[ctx.spot].st; L.kind = /3bp$/.test(ctx.spot) ? '3bp' : 'srp'; return newHand(ctx); }
     newHand();
   }
 
