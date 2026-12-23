@@ -752,7 +752,7 @@
       loadAll().then(() => body.innerHTML = `<div class="tGrids wrap">${['UTG', 'HJ', 'CO', 'BTN', 'SB'].map(p => { const sp = findSpot(p, POS.slice(0, POS.indexOf(p)).map(x => x + ':Fold')); return sp ? gridHTML(sp, `${p} opens ${sp.tot[1]}%`) : ''; }).join('')}</div>`);
     } else if (kind === 'museum') {
       title.textContent = 'The Gallery';
-      const mb = document.createElement('canvas'); mb.className = 'bgCv mBg' + (opt('bg2') ? ' v2' : ''); $('#place').prepend(mb);   // dark gallery wall (Rive N_MuseumWall), spotlight + sign
+      const mb = document.createElement('canvas'); mb.className = 'bgCv mBg v2'; $('#place').prepend(mb);   // dark gallery wall (Rive N_MuseumWall), spotlight + sign
       riveReady.then(() => { if (!window.rive || !document.body.contains(mb)) return; makeBg(mb, 'N_MuseumWall', new rive.Layout({ fit: rive.Fit.FitWidth, alignment: rive.Alignment.TopCenter })).then(r => { if (!r) return; if (!document.body.contains(mb)) return r.cleanup(); openPlace.rv.push(r); }); });
       // the curator: the strawberry stands by the sign, greets you and reacts to each piece you open
       const cu = document.createElement('canvas'); cu.className = 'bgCv plHost'; $('#place').prepend(cu); let cuR = null; body.onscroll = () => { if (document.body.contains(cu)) cu.style.transform = `translateY(${-body.scrollTop}px)`; };   // she scrolls away with the sign
@@ -829,7 +829,7 @@
   const SV = { cam: W, vel: 0, drag: null, idx: 1, walk: null, M: mood() };
   // the night sky canvas: made the first time a clear night is drawn, removed when the mood or the setting changes
   function skyOn() {
-    const want = SV.M.t === 'night' && !SV.M.rain && opt('bg2') && window.makeBg;
+    const want = SV.M.t === 'night' && !SV.M.rain && window.makeBg;
     if (!want) { if (SV.sky) { const k = SV.sky; SV.sky = null; if (k.r) k.r.cleanup(); k.cv.remove(); } return false; }
     if (!SV.sky) {
       const cv = document.createElement('canvas'); cv.id = 'streetSky'; $('#home').insertBefore(cv, $('#street')); SV.sky = { cv, r: null }; const k = SV.sky;

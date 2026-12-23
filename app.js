@@ -251,12 +251,12 @@ const loadJS = src => new Promise(r => { const sc = document.createElement('scri
 const castB64 = () => loadJS('cast.js').then(() => { const s = atob(window.CAST_RIV || ''); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); window.CAST_RIV = null; return u.length ? u.buffer : null; });
 const castRiv = fetch('cast.riv').then(x => x.ok && !/text|html/.test(x.headers.get('content-type') || '') ? x.arrayBuffer() : null).then(b => b && new Uint8Array(b, 0, 4).join() === '82,73,86,69' ? b : castB64()).catch(castB64);
 const riveReady = Promise.all([loadJS('lib/rive.js'), castRiv]).then(([, b]) => { riveBuf = b; });
-// backgrounds v2 (bg2.riv / bg2.js, design/rive/bg2): loaded the first time a room needs one. Settings "New backgrounds" off = the old cast.riv rooms
+// backgrounds v2 (bg2.riv / bg2.js, design/rive/bg2): loaded the first time a room needs one; always on (user 12-23: the switch is gone)
 const b64buf = name => loadJS(name + '.js').then(() => { const k = name.toUpperCase() + '_RIV', s = atob(window[k] || ''); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); window[k] = null; return u.length ? u.buffer : null; });
 let bg2P = null;
 const bg2Buf = () => bg2P || (bg2P = fetch('bg2.riv').then(x => x.ok && !/text|html/.test(x.headers.get('content-type') || '') ? x.arrayBuffer() : null).then(b => b && new Uint8Array(b, 0, 4).join() === '82,73,86,69' ? b : b64buf('bg2')).catch(() => b64buf('bg2')));
 const V2 = { CasinoBG: 'V2_CasinoBG', TourneyBG: 'V2_TourneyBG', AcademyBG: 'V2_AcademyBG', N_MuseumWall: 'V2_GalleryBG', LabBG: 'V2_LabBG', SkyBG: 'V2_SkyBG' };   // LabBG and SkyBG exist only in v2
-const v2Name = ab => !opt('bg2') ? null : /^N_BG_/.test(ab) ? ab.replace('N_BG_', 'V2_BG_') : V2[ab] || null;
+const v2Name = ab => /^N_BG_/.test(ab) ? ab.replace('N_BG_', 'V2_BG_') : V2[ab] || null;
 // a room background: the v2 artboard when there is one, else the old cast.riv artboard
 function makeBg(canvas, ab, layout) {
   const v = v2Name(ab);
@@ -403,7 +403,6 @@ $$('.tog').forEach(t => t.onclick = () => {
   const k = t.dataset.k, v = !opt(k); store.set({ [k]: v }); sfx('tap');
   paintToggles(); REACT.setRv && REACT.setRv.then(r => fire(r, ({ music: ['sink', 'cheer'], sfx: ['shrug', 'nod'], vibe: ['nod', 'nervous'] }[k] || ['shrug', 'wow'])[+v]));   // and has an opinion on every switch
   if (k === 'music') bgm(); if (k === 'vibe' && v) buzz(20);
-  if (k === 'bg2') { Object.keys(BG).forEach(id => { BG[id].r && BG[id].r.cleanup(); delete BG[id]; }); roomAb = null; }   // rooms rebuild with the other set next time they show
 });
 // ---------- lobby ----------
 // lobby chips: one colour per stack depth, the same in every row, so neighbouring tables never look alike (user 12-23: too similar);
