@@ -516,6 +516,47 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rlG{grid-template-columns:repeat(13,minmax(0,1fr));width:100%}.rlG div{min-width:0;overflow:hidden}.rlG.rlBig b{font-size:10px}
 .rlFelt{height:108px}.rlSeat canvas{width:86px;height:86px;margin:-30px 0 -10px}
 .rlWhy b.no{color:#D3122F}
+/* The Tower (user 12-23: versus-card look): your colour and the fruit's, split by a slanted line that moves with the chips */
+#tower{background:#9B6BE0;overflow:hidden}
+.twBg{position:absolute;inset:0;transition:clip-path .7s cubic-bezier(.3,1,.4,1)}#twHis{background:#9B6BE0}#twLine{background:#1B1A17}#twMine{background:#FFB08A}
+.twSc{position:absolute;top:66px;width:158px;height:60px;border:3px solid #1B1A17;border-radius:16px;background:#FFFDF8;box-shadow:3px 3px 0 #1B1A17;text-align:center;line-height:1.1;padding-top:5px;transition:background .2s}
+.twSc small{display:block;font-size:13px;font-weight:800;color:#6E695E}.twSc b{font-size:26px;font-variant-numeric:tabular-nums}.twSc.on{background:#FFE08A}
+#twS0{left:16px}#twS1{right:16px}#twVs{position:absolute;left:173px;top:74px;width:44px;height:44px;border-radius:50%;background:#1B1A17;color:#FFE08A;font-weight:800;font-size:17px;display:grid;place-items:center;z-index:2}
+#twHero,#twFoe{position:absolute;top:160px;width:184px;height:184px;pointer-events:none;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}#twHero{left:4px}#twFoe{right:4px}
+.twSay{position:absolute;top:136px;max-width:176px;padding:4px 10px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFFDF8;font-weight:800;font-size:16px;line-height:1.15;text-align:center;white-space:pre-line;box-shadow:2px 2px 0 #1B1A17;opacity:0;z-index:4;pointer-events:none}
+#twSay0{left:14px}#twSay1{right:14px}.twSay.show{opacity:1;animation:twPop .22s ease-out}.twSay.raise{background:#FFC9B8}.twSay.call{background:#BFD7FF}.twSay.jam{background:#FF9B9B}.twSay.fold{background:#E6E1D6}.twSay.cat{background:#FFE08A}
+@keyframes twPop{from{opacity:0;transform:scale(.6)}}
+#twFelt{position:absolute;left:16px;right:16px;top:326px;height:176px;border:4px solid #1B1A17;border-radius:30px;background:#1F6B45;box-shadow:4px 4px 0 #1B1A17}#twFelt i{position:absolute;inset:8px;border:2px solid #3B8E63;border-radius:20px}
+#twBoard{position:absolute;left:0;right:0;top:404px;display:flex;justify-content:center;gap:7px}#twBoard .bcard,.twGap{width:54px;height:74px}#twBoard .bcard b{font-size:26px}#twBoard .bcard i{font-size:22px}
+.twGap{border:2px dashed #5CA680;border-radius:8px}#tower .bcard.still{animation:none}
+#twPot{position:absolute;left:50%;top:488px;transform:translateX(-50%);padding:3px 16px;border-radius:99px;background:#1B1A17;color:#FFE08A;font-weight:800;font-size:16px;white-space:nowrap;z-index:3}
+#twPot.to0{animation:twTo0 .8s ease-in}#twPot.to1{animation:twTo1 .8s ease-in}
+@keyframes twTo0{70%{opacity:1}99%{transform:translate(-160px,-380px) scale(.6);opacity:0}}@keyframes twTo1{70%{opacity:1}99%{transform:translate(70px,-380px) scale(.6);opacity:0}}
+#tower .dbtn{top:362px;z-index:3;transition:left .4s ease}
+.twBet{position:absolute;top:342px;width:60px;margin-left:-30px;text-align:center;z-index:3;transition:transform .36s ease-in,opacity .36s}#twB0{left:112px}#twB1{left:278px}
+.twBet .stk{position:relative;height:22px;width:22px;margin:0 auto}.twBet .amt{display:inline-block;font-size:15px;font-weight:800;background:#FFFDF8;border:2px solid #1B1A17;border-radius:8px;padding:0 6px}
+.twBet.in{animation:betin .32s ease-out}#twB0.sweep{transform:translate(83px,140px) scale(.6);opacity:.2}#twB1.sweep{transform:translate(-83px,140px) scale(.6);opacity:.2}
+#twCards{position:absolute;left:62px;top:522px;width:200px;height:120px}#twCards .bcard{position:absolute;top:0;width:82px;height:112px;border-width:3px;border-radius:12px;animation:dealin .35s ease-out backwards}
+#twCards .bcard b{font-size:40px}#twCards .bcard i{font-size:32px}#twCards .bcard:first-child{left:8px;transform:rotate(-6deg)}#twCards .bcard:last-child{left:92px;transform:rotate(6deg)}
+#twFoeCards{position:absolute;right:16px;top:526px;display:flex;gap:4px;transition:transform .3s}#twFoeCards .bcard{width:44px;height:62px}#twFoeCards.open .bcard{width:50px;height:70px}#twFoeCards.open .bcard b{font-size:24px}#twFoeCards.open .bcard i{font-size:20px}
+#twMsg{position:absolute;left:50%;top:643px;transform:translateX(-50%);padding:2px 12px;border-radius:12px;background:#1B1A17;color:#FFFDF8;font-weight:800;font-size:15px;white-space:nowrap;z-index:3}#twMsg:empty{display:none}
+#twActs{position:absolute;left:14px;right:14px;bottom:16px;display:grid;gap:9px}.twRow{display:flex;gap:8px;align-items:center}.twRow .act{flex:1;background:#FFFDF8;white-space:nowrap;padding:0 4px}.twRow .act.call{background:#FFE08A}.twRow .act.raise,.twRow .act.go{background:#FF5A36;color:#FFFDF8}.twRow .act small{opacity:1;font-weight:800}
+.twRow.q button{flex:1;height:38px;padding:0;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font-weight:800;font-size:14px;box-shadow:2px 2px 0 #1B1A17}.twRow.q .on{background:#FFE08A}
+.twRow.z button{flex:0 0 46px;height:44px;padding:0;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font-weight:800;font-size:22px;box-shadow:2px 2px 0 #1B1A17}
+#twSize{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;margin:0;background:none}
+#twSize::-webkit-slider-runnable-track{height:14px;border:3px solid #1B1A17;border-radius:99px;background:linear-gradient(90deg,#FF5A36 var(--p,0%),#FFFDF8 var(--p,0%))}#twSize::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border:3px solid #1B1A17;border-radius:50%;background:#FFE08A}
+#twSize::-moz-range-track{height:8px;border:3px solid #1B1A17;border-radius:99px;background:#FFFDF8}#twSize::-moz-range-thumb{width:26px;height:26px;border:3px solid #1B1A17;border-radius:50%;background:#FFE08A}
+.twBan{position:absolute;left:-10px;right:-10px;top:236px;padding:8px 0 14px;background:#1B1A17;color:#FFE08A;text-align:center;font:700 62px/1 'Caveat',cursive;transform:rotate(-4deg);z-index:9;pointer-events:none;animation:twBan 1.25s ease both}
+@keyframes twBan{0%{transform:translateX(-420px) rotate(-4deg)}18%,78%{transform:rotate(-4deg)}100%{transform:translateX(420px) rotate(-4deg)}}
+#twEnd{display:none}#tower.end #twEnd{display:block;position:absolute;inset:0;z-index:5}
+#tower.end :is(#twFelt,#twBoard,#twPot,#twD,.twBet,#twCards,#twFoeCards,#twVs,#twS0,#twS1,#twMsg){display:none}
+#twEnd>b{position:absolute;left:0;right:0;top:96px;text-align:center;font:700 92px/1 'Caveat',cursive;transform:rotate(-5deg);animation:twPop .4s cubic-bezier(.2,1.7,.4,1)}#tower.lose #twEnd>b{color:#FFFDF8;transform:rotate(4deg)}
+#twEnd p{position:absolute;left:20px;right:20px;top:544px;margin:0;text-align:center;font-weight:700;font-size:17px}#tower.lose :is(#twEnd p,#twEnd span){color:#FFFDF8}
+#twEnd .twSc{left:75px;top:580px;width:240px;height:78px;padding-top:8px}#twEnd .twSc b{font-size:36px}#twEnd span{position:absolute;left:0;right:0;top:676px;text-align:center;font-weight:800;font-size:18px}#twEnd .resBtns{position:absolute;left:20px;right:20px;bottom:24px}
+#tower.win #twMine{clip-path:polygon(0 0,372px 0,322px 844px,0 844px)!important;background:#FFC93C}#tower.win #twLine{clip-path:polygon(0 0,376px 0,326px 844px,0 844px)!important}#tower.win #twHis,#tower.lose #twMine{background:#8E8A7E}
+#tower.lose #twMine{clip-path:polygon(0 0,100px 0,50px 844px,0 844px)!important}#tower.lose #twLine{clip-path:polygon(0 0,104px 0,54px 844px,0 844px)!important}
+#twRays{display:none}#tower.win #twRays{display:block;position:absolute;left:-355px;top:-180px;width:1100px;height:1100px;background:repeating-conic-gradient(rgba(255,253,248,.35) 0 9deg,transparent 9deg 22.5deg);border-radius:50%;animation:pmSpin 40s linear infinite}
+#tower.win #twHero{transform:translate(99px,150px) scale(1.6)}#tower.win #twFoe{transform:translate(46px,-10px) scale(.45)}#tower.lose #twFoe{transform:translate(-80px,150px) scale(1.6)}#tower.lose #twHero{transform:translate(-52px,-10px) scale(.45)}
 /* Range Lab cells (12-24, simpler): small grid solid = mostly in, half = sometimes, empty = gone, blue = raised instead; enlarged grid fills by the exact share */
 .rlG div{background:#FFF8EF}.rlG div::before{top:auto;height:var(--h);background:var(--bg);opacity:1;transition:height .45s}
 .rlG div.full::before{height:100%}.rlG div.none::before{height:0}.rlG div.none{background:#FFFDF8}.rlG.rlS div.half::before{height:100%;background:linear-gradient(135deg,transparent 50%,var(--bg) 50%)}

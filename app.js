@@ -211,7 +211,7 @@ const music = { el: {}, want: null, vol: {} };
 const PLACE_TRACK = { bar: 'alley', museum: 'starter', lab: 'academy' };   // each place its own music, so leaving it is heard (user 12-22)
 function wantTrack() {
   if (current === 'place') return PLACE_TRACK[window.PLACE_KIND] || 'lobby';
-  return { tut: 'academy', academy: 'academy', table: !G.T ? 'starter' : TRACK[G.T.id] ? G.T.id : G.T.kind || 'cash' }[current] || 'lobby';
+  return { tut: 'academy', academy: 'academy', tower: 'tourney', table: !G.T ? 'starter' : TRACK[G.T.id] ? G.T.id : G.T.kind || 'cash' }[current] || 'lobby';
 }
 function trackEl(k) {
   if (!music.el[k]) { const a = new Audio('audio/' + TRACK[k] + '.mp3'); a.loop = true; a.volume = 0; music.el[k] = a; }
@@ -377,7 +377,7 @@ function go(id) {
 }
 $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 // system back (Android gesture, browser back): do what the screen's own ‹ does instead of closing the app (user 12-15)
-const BACK = { place: '#place .topbar .icon', academy: '#acBack', tut: '#tutSkip', lobby: '#lobby [data-go]', table: '#leave' };
+const BACK = { place: '#place .topbar .icon', academy: '#acBack', tut: '#tutSkip', lobby: '#lobby [data-go]', table: '#leave', tower: '#twBack' };
 let backArmed = false;
 const armBack = () => { if (!backArmed && BACK[current]) { history.pushState({ bc: 1 }, ''); backArmed = true; } };
 // one back step: an open sheet or pop-up closes first; the table entry scene cannot be skipped (user 12-22). false = nothing left (the street)

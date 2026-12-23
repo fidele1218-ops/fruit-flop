@@ -1,4 +1,4 @@
-// Fruit Flop village: seven buildings (The Tower and Fruit Cup are coming soon) shaped like fruit, each with its regulars behind the window (Rive F_*).
+// Fruit Flop village: seven buildings (Fruit Cup is coming soon) shaped like fruit, each with its regulars behind the window (Rive F_*).
 // story.js drives it: BC_VILLAGE.tick(cam, dark) every street frame, pause() when the street is hidden. One translated DOM layer, so scrolling is cheap.
 (() => {
   const K = '#1B1A17', W = 390, box = document.createElement('div'); box.id = 'village'; box.setAttribute('aria-hidden', 'true');
@@ -53,11 +53,11 @@
     lab: c(195, 284, 122, '#5872DA') + `<path d="M104,250 Q124,192 176,180" fill="none" stroke="#93A6F2" stroke-width="10" stroke-linecap="round"/>` + p('M195,150 L208,172 L234,166 L226,190 L244,208 L216,212 L195,230 L174,212 L146,208 L164,190 L156,166 L182,172 Z', '#3B51AE') + c(195, 190, 12, '#24337A') +
       r(52, 306, 286, 334, '#33475C') + sg(r(40, 292, 310, 58, '#1B2733', 12) + t('RANGE LAB', 195, 333, 38, '', 'nC') + r(66, 372, 122, 122, '#FFFDF8', 6) +
       [...Array(169)].map((_, n) => { const y = Math.floor(n / 13), x = n % 13, v = (y + x * .7) / 13, on = y <= x ? v < 1.1 : v < .75; return `<rect x="${(71 + x * 8.7).toFixed(1)}" y="${(377 + y * 8.7).toFixed(1)}" width="7.4" height="7.4" fill="${!on ? '#C9CFD6' : v < .45 ? '#FF5A36' : v < .8 ? '#3D7BFF' : '#A8A397'}"/>`; }).join('')) + p('M158,640 V528 H232 V640 Z', '#BFF1FF') + p('M195,528 V640', 'none', 3),
-    // The Tower (coming soon, user 12-22): a tall stone tower with a grape-purple spire; the fruits will wait on each floor (Fruit Duel)
+    // The Tower (open since 12-24): a tall stone tower with a grape-purple spire; the grape waits inside for a heads-up match (tower.js)
     tower: p('M118,640 V196 H272 V640 Z', '#CBBFA8') + [232, 288, 344, 400, 456, 512, 568].map((y, i) => p(`M118,${y} H272` + [0, 1, 2].map(k => ` M${148 + k * 46 + (i % 2) * 23},${y} V${y + 56}`).join(''), 'none', 2.5)).join('') +
       [118, 152, 186, 220, 254].map(x => r(x, 176, 18, 22, '#CBBFA8', 2, 3)).join('') + p('M108,178 L195,122 L282,178 Z', '#7A5BC7') + p('M195,122 V140', 'none', 3) + c(195, 120, 7, '#FFD04A', 3) +
-      `<rect class="lt" x="172" y="214" width="46" height="58" rx="23" stroke="${K}" stroke-width="3.5"/>` + `<rect class="lt" x="134" y="420" width="30" height="44" rx="15" stroke="${K}" stroke-width="3"/><rect class="lt" x="226" y="420" width="30" height="44" rx="15" stroke="${K}" stroke-width="3"/>` +
-      door(165, 60, 566, '#6B4A2E') + c(214, 606, 3.5, '#FFE08A', 2) + sg(r(92, 312, 206, 52, '#2B1A3A', 12) + t('THE TOWER', 195, 349, 33, '', 'nC') + r(112, 494, 166, 38, '#FF5A36', 9) + t('COMING SOON', 195, 520, 20, '#FFFDF8')),
+      `<rect class="lt" x="172" y="214" width="46" height="58" rx="23" stroke="${K}" stroke-width="3.5"/>` +
+      door(165, 60, 566, '#6B4A2E') + c(214, 606, 3.5, '#FFE08A', 2) + sg(r(92, 312, 206, 52, '#2B1A3A', 12) + t('THE TOWER', 195, 349, 33, '', 'nC')),
     // Fruit Cup (coming soon, user 12-22): a stadium under half an orange, a trophy on top
     cup: p('M24,640 V392 H366 V640 Z', '#F3E6CC') + [62, 124, 248, 310].map(x => p(`M${x - 2},560 V482 A20,20 0 0 1 ${x + 38},482 V560 Z`, '#E7D3AE', 3) + `<rect class="lt" x="${x + 6}" y="488" width="24" height="30" rx="12" stroke="${K}" stroke-width="2.5"/>`).join('') +
       p('M24,394 A171,171 0 0 1 366,394 Z', '#FF9A3C') + p('M44,394 A151,151 0 0 1 346,394 Z', '#FFC56B', 3) + [-80, -55, -30, 0, 30, 55, 80].map(a => { const q = (a - 90) * Math.PI / 180; return p(`M195,394 L${(195 + 148 * Math.cos(q)).toFixed(1)},${(394 + 148 * Math.sin(q)).toFixed(1)}`, 'none', 2.5); }).join('') +
@@ -72,7 +72,7 @@
     ['bar', '#A678DE', [66, 360, 258, 142, 14], [['Mika', -8, -8, 166], ['Jun', 102, -14, 166]]],
     ['museum', '#F2464B', [132, 356, 126, 146, 4], [['Rosa', -26, -14, 170]], 'border:9px solid #E0A93A;outline:3.5px solid #1B1A17;box-shadow:inset 0 0 0 3.5px #1B1A17'],
     ['lab', '#5872DA', [202, 372, 122, 122, 12], [['Dex', -20, -14, 154]]],
-    ['tower', '#7A5BC7', [0, 0, 0, 0, 0], [], 'display:none'],   // coming soon: nobody home yet
+    ['tower', '#7A5BC7', [136, 384, 118, 130, 59], [['Mika', -17, 2, 152]]],
     ['cup', '#FF9A3C', [0, 0, 0, 0, 0], [], 'display:none']
   ];
   box.innerHTML = `<svg width="0" height="0" style="width:0;height:0"><defs><pattern id="vPine" width="43" height="43" patternUnits="userSpaceOnUse" patternTransform="translate(22 18)"><path d="M0,0 L43,43 M43,0 L0,43" stroke="#E39A1C" stroke-width="3"/></pattern></defs></svg><div class="tr">` + HOME.map(([id, f, [x, y, w, h, q], , st = ''], i) =>
@@ -86,7 +86,7 @@
     s.r.forEach(q => q.then(v => v && (s.on ? v.play() : v.pause())));
   }
   // life at home: every few seconds whoever is in view does something of their own
-  const LIFE = { academy: [['nod', 'sig', 'lookL', 'wink', 'bow', 'smug']], gym: [['slam', 'sig', 'smug', 'cheer', 'raise', 'lookR']], bar: [['lookR', 'sus', 'sig', 'nod', 'laugh', 'shrug'], ['lookL', 'laugh', 'tap', 'sig', 'nod']], museum: [['wow', 'sig', 'lookL', 'wink', 'lean', 'smug']], lab: [['think', 'sig', 'lean', 'nod', 'tilt', 'shrug']], tower: [], cup: [] };
+  const LIFE = { academy: [['nod', 'sig', 'lookL', 'wink', 'bow', 'smug']], gym: [['slam', 'sig', 'smug', 'cheer', 'raise', 'lookR']], bar: [['lookR', 'sus', 'sig', 'nod', 'laugh', 'shrug'], ['lookL', 'laugh', 'tap', 'sig', 'nod']], museum: [['wow', 'sig', 'lookL', 'wink', 'lean', 'smug']], lab: [['think', 'sig', 'lean', 'nod', 'tilt', 'shrug']], tower: [['sus', 'smug', 'sig', 'lookL', 'tap', 'lookR']], cup: [] };
   let beat = 0;
   setInterval(() => { const s = L[at]; if (!s || !s.on || !s.r || document.hidden) return; beat++;
     const n = s.r.length; if (!n) return; const j = beat % n, m = LIFE[HOME[at][0]][j]; s.r[j].then(v => v && s.on && fire(v, lastDark && beat % 3 === 0 ? (beat % 2 ? 'yawn' : 'doze') : m[Math.floor(beat / n) % m.length])); }, 4300);   // after dark they get sleepy

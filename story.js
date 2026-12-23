@@ -880,7 +880,7 @@
     { name: 'The Bar', ri: 'bar', ic: '🍺', go: () => openPlace('bar') },
     { name: 'Gallery', ri: 'museum', ic: '🖼', go: () => openPlace('museum') },
     { name: 'Range Lab', short: 'Lab', ic: '🧪', go: () => window.BC_LAB && BC_LAB.open() },
-    { name: 'The Tower', short: 'Tower', ic: '🗼', go: () => soon('The Tower', 'Fruit Duel: climb floor by floor and beat each fruit heads-up. The watermelon waits at the top.') },   // coming soon (user 12-22)
+    { name: 'The Tower', short: 'Tower', ic: '🗼', go: () => window.BC_TOWER && BC_TOWER.open() },   // heads-up match against the grape (user 12-24: open it as it is; one opponent for now)
     { name: 'Fruit Cup', short: 'Cup', ic: '🏆', go: () => soon('Fruit Cup', 'A whole tournament against five fruits: blinds go up, players bust, the last one standing lifts the cup.') }
   ];
   // a building that is not open yet: a card that says so, tap anywhere to close
