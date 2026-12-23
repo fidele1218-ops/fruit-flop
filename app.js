@@ -104,6 +104,9 @@ function spendJuice(ok) {
   paintJuice(); sfx('pop'); ok();
 }
 // Pro changed (developer mode, a purchase, or the store's purchase list at launch/resume): repaint what depends on it
+// privacy policy links: in the store app a link to another site opens the phone's browser (Capacitor hands navigations off the app to
+// the system); target=_blank alone opens nothing inside the web view
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.privacy'); if (a && NATIVE) { e.preventDefault(); location.href = a.href; } });
 function repaintPro() { paintJuice(); if (current === 'lobby') drawLobby(); }
 function paintJuice() {
   const b = $('#juice'); if (!b) return;

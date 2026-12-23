@@ -498,3 +498,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tKuhn{display:flex;justify-content:center;gap:34px;margin:8px 0}.tKuhn>div{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800;font-size:16px}
 .tCard.back{background:repeating-linear-gradient(45deg,#FF5A36 0 6px,#FF8A6A 6px 12px)}.tCard.back b{color:#FFFDF8}
 .tKuhnR{text-align:center;font-weight:800;font-size:18px;margin:6px 0}.tKuhnR.up{color:#1E8C4E}.tKuhnR.dn{color:#D3122F}
+
+.privacy{display:block;margin:4px auto 10px;text-align:center;font:600 13px 'Space Grotesk',system-ui;color:#6E695E;text-decoration:underline}.proFine .privacy{display:inline;margin:0;font-size:11px;color:#8E887B}
