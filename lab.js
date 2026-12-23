@@ -46,7 +46,9 @@
   }
 
   // ---------- rank-only hand groups (exact per class: no suits involved) ----------
-  const G4 = ['Two pair+', 'Top pair', 'Weaker pair', 'No pair'], GC = ['#B3123B', '#FF5A36', '#FFB59E', '#C9C2B4'];
+  const G4 = ['Two pair+', 'Top pair', 'Weaker pair', 'No pair'];
+  // on screen three groups only (user 12-24 "too complex"): top pair or better / weaker pair / no pair, one warm family, darker = stronger
+  const G3 = ['Top pair+', 'Weaker pair', 'No pair'], C3 = ['#B3202E', '#F08A3E', '#F7D3AE'], g3 = g => g < 2 ? 0 : g - 1;
   const rcat = rs => {
     const cnt = new Array(13).fill(0); let m = 0; rs.forEach(r => { cnt[r]++; m |= 1 << r; });
     const n = c => cnt.filter(x => x === c).length;
@@ -69,12 +71,17 @@
   const findPre = (cash, st, hero, nf) => cash.find(s => s.st === st && s.hero === hero && s.line.filter(x => !/:Fold$/.test(x)).join('|') === nf.join('|'));
   // narrow a range by one action: keep each class in proportion to how often it takes it (m(i) = mix or null = not in the node)
   const narrow = (w, m, k) => w.map((x, i) => { if (!x) return 0; const f = m(i); if (!f) return 0; const s = f.reduce((a, b) => a + b, 0) || 1; const v = x * f[k] / s; return v < 0.005 ? 0 : v; });
+  // why a hand left a range (user 12-24: show folded and raised-away hands apart from hands still in): 'f' folded, 'r' bet or raised, 'c' checked or called
+  // instead. A hand keeps the reason of the step where it left.
+  const KINDC = a => /^Fold/.test(a) ? 'f' : /^(Check|Call|Limp)/.test(a) ? 'c' : 'r';
+  const why = (w0, w1, m, acts, k, rm) => w1.map((x, i) => { if (x || !w0[i]) return rm ? rm[i] : null; const f = m(i); if (!f) return 'f'; let b = -1, bj = -1; f.forEach((v, j) => { if (j !== k && v > b) { b = v; bj = j; } }); return bj < 0 ? 'f' : KINDC(acts[bj]); });
   const mass = (w, ub) => w.reduce((a, x, i) => a + x * COMBOS(HANDS[i]) * (ub ? ub[i] : 1), 0);
   // action shares the range implies at a node, to compare with the solver's own (the data check)
   const implied = (w, ub, m, n) => { const t = new Array(n).fill(0); let all = 0; w.forEach((x, i) => { const f = m(i); if (!x || !f) return; const s = f.reduce((a, b) => a + b, 0) || 1, c = x * COMBOS(HANDS[i]) * ub[i]; f.forEach((v, k) => t[k] += c * v / s); all += c; }); return t.map(x => all ? x / all * 100 : 0); };
   const groups = (w, ub, gr) => { const t = [0, 0, 0, 0]; let all = 0; w.forEach((x, i) => { const c = x * COMBOS(HANDS[i]) * ub[i]; t[gr[i]] += c; all += c; }); return t.map(x => all ? x / all * 100 : 0); };
   // 3-bet pots are off until they are re-solved (doc 28: cash 60/100bb trees have no 5-bet all-in, so the opener's call vs a 3-bet is likely off); set true to bring them back
   const SHOW_3BP = false;
+  const MIN_CALL = 0.03;   // the caller must keep at least 3% of all hands
   const PREM = ['AA', 'KK', 'QQ', 'AKs', 'AKo'].map(h => HANDS.indexOf(h));
 
   // ---------- one hand: every number on screen comes from here (tools/test/lab_check.js runs it on every spot and flop) ----------
@@ -88,15 +95,17 @@
     const ra = rfi.acts.findIndex(a => /^Raise/.test(a)); if (ra < 0) return null;
     const vo = findPre(cash, st, other, [op + ':' + rfi.acts[ra]]); if (!vo) return null;
     const da = vo.acts.findIndex(a => three ? /^3-bet/.test(a) : /^Call/.test(a)); if (da < 0) return null;
-    const one = HANDS.map(() => 1), W = { [op]: narrow(one, i => mixOf(rfi, i), ra) };
+    const one = HANDS.map(() => 1), W = { [op]: narrow(one, i => mixOf(rfi, i), ra) }, RM = { [op]: why(one, W[op], i => mixOf(rfi, i), rfi.acts, ra, null) };
     const before = W[other] = one; let caller = other, cstep = { sp: vo, k: da }, cbefore = before;
-    W[other] = narrow(one, i => mixOf(vo, i), da);
+    W[other] = narrow(one, i => mixOf(vo, i), da); RM[other] = why(one, W[other], i => mixOf(vo, i), vo.acts, da, null);
     const pre = [[op, rfi.acts[ra]], [other, vo.acts[da]]];
     if (three) {
       const v3 = findPre(cash, st, op, [op + ':' + rfi.acts[ra], other + ':' + vo.acts[da]]); if (!v3) return null;
       const ca = v3.acts.findIndex(a => /^Call/.test(a)); if (ca < 0) return null;
-      cbefore = W[op]; W[op] = narrow(W[op], i => mixOf(v3, i), ca); caller = op; cstep = { sp: v3, k: ca }; pre.push([op, v3.acts[ca]]);
+      cbefore = W[op]; W[op] = narrow(W[op], i => mixOf(v3, i), ca); RM[op] = why(cbefore, W[op], i => mixOf(v3, i), v3.acts, ca, RM[op]); caller = op; cstep = { sp: v3, k: ca }; pre.push([op, v3.acts[ca]]);
     }
+    // a caller who keeps almost nothing (e.g. 100bb CO cold-calls a UTG open 1%) leaves an empty grid: such spots are not shown
+    if (mass(W[caller]) / 1326 < MIN_CALL) return null;
     // Q1: does the caller still have the very best hands?
     const pm = PREM.reduce((a, i) => a + cbefore[i] * COMBOS(HANDS[i]), 0), pk = PREM.reduce((a, i) => a + W[caller][i] * COMBOS(HANDS[i]), 0), keep = pm ? pk / pm * 100 : 0;
     const pact = cstep.sp.acts.map((a, k) => [a, PREM.reduce((s, i) => { const f = mixOf(cstep.sp, i), t = f.reduce((x, y) => x + y, 0) || 1; return s + cbefore[i] * COMBOS(HANDS[i]) * f[k] / t; }, 0) / (pm || 1) * 100]).filter((x, k) => k !== cstep.k).sort((x, y) => y[1] - x[1])[0];
@@ -115,7 +124,7 @@
     const [qi, qk] = pickL ? pickL[Math.floor(Math.random() * pickL.length)] : [PREM[0], keep];
     const qm = mixOf(cstep.sp, qi), qt = qm.reduce((a, b) => a + b, 0) || 1;
     const q1 = { h: HANDS[qi], keep: qk, mix: cstep.sp.acts.map((a, k) => [a, qm[k] / qt * 100]).filter(x => x[1] >= 1).sort((x, y) => y[1] - x[1]) };
-    const pre0 = { me: W[me].slice(), opp: W[opp].slice(), keep, pact, caller, pre, q1, open: rfi.tot[ra], call: vo.tot[da] };
+    const pre0 = { me: W[me].slice(), opp: W[opp].slice(), meR: RM[me], oppR: RM[opp], keep, pact, caller, pre, q1, open: rfi.tot[ra], call: vo.tot[da] };
     // the flop
     const fl = sp.boards[board]; if (!fl || !fl.root || !fl.Check) return null;
     const cs = board.match(/../g); if (cs[0][1] === cs[1][1] && cs[1][1] === cs[2][1]) return null;   // monotone: flushes depend on suits
@@ -133,10 +142,12 @@
     const wo1 = narrow(wo0, nm(fl.root), chk); errs.push([implied(wi0, ub, nm(fl.Check), fl.Check.a.length), fl.Check.f]);
     const wi1 = narrow(wi0, nm(fl.Check), bk); errs.push([implied(wo1, ub, nm(node), node.a.length), node.f]);
     const wo2 = narrow(wo1, nm(node), call);
+    const ro0 = RM[oop], ri0 = RM[ip], ro1 = why(wo0, wo1, nm(fl.root), fl.root.a, chk, ro0), ri1 = why(wi0, wi1, nm(fl.Check), fl.Check.a, bk, ri0), ro2 = why(wo1, wo2, nm(node), node.a, call, ro1);
     const err = Math.max(...errs.map(([a, b]) => Math.max(...a.map((x, k) => Math.abs(x - b[k])))));
     if (err > 5) return null;
     const side = (o, i) => ({ [oop]: o, [ip]: i });
-    const flop = [side(wo0, wi0), side(wo1, wi1), side(wo2, wi1)].map(s => ({ me: s[me], opp: s[opp], meG: groups(s[me], ub, gr), oppG: groups(s[opp], ub, gr) }));
+    const R = [side(ro0, ri0), side(ro1, ri1), side(ro2, ri1)];
+    const flop = [side(wo0, wi0), side(wo1, wi1), side(wo2, wi1)].map((s, n) => ({ me: s[me], opp: s[opp], meR: R[n][me], oppR: R[n][opp], meG: groups(s[me], ub, gr), oppG: groups(s[opp], ub, gr) }));
     return { spot: sp.spot, st, kind: sp.kind, oop, ip, me, opp, board, bet, betF: fl.Check.f[bk], chkF: fl.root.f[chk], node: { a: node.a, f: node.f }, reach, err, ub, gr, pre0, flop };
   }
   // the four questions; answers follow from the numbers build() returns, by fixed rules
@@ -149,7 +160,7 @@
     const q1 = { q: `${Name(c)} called. Is ${A.h} still in ${her(c)} range?`, o: ['Mostly yes', 'Sometimes', 'Almost never'], a: A.keep >= 50 ? 0 : A.keep >= 10 ? 1 : 2, hand: A.h,
       why: `${r0(A.keep)}% of ${A.h} stays. With ${A.h} ${name(c)} ${A.mix.map(([a, x]) => `${verb(a)} ${r0(x)}%`).join(', ')}.` };
     const tm = top2(f[0].meG), to = top2(f[0].oppG);
-    const q2 = { q: 'Who has more top pair or better on this flop?', o: [ON(H.opp), 'You', 'About even'], a: tm - to > 3 ? 1 : to - tm > 3 ? 0 : 2,
+    const q2 = { q: 'Who has more top pair or better on this flop?', o: [ON(H.opp), 'Me', 'About even'], a: tm - to > 3 ? 1 : to - tm > 3 ? 0 : 2,
       why: `You ${r0(tm)}%, ${ON(H.opp)} ${r0(to)}%.${Math.abs(tm - to) <= 3 ? ' Within 3 points: call it even.' : ''}` };
     const bG = bettor === H.me ? f[1].meG : f[1].oppG, strong = top2(bG), np = bG[3];
     const q3 = { q: `${Name(bettor)} ${bettor === H.me ? 'bet' : 'bets'}. Does that mean ${name(bettor)} ${bettor === H.me ? 'have' : 'has'} a strong hand?`, o: ['Yes, mostly', 'Mixed', 'No, mostly not'], a: np >= 50 ? 2 : strong >= 60 ? 0 : 1,
@@ -161,7 +172,9 @@
   }
 
   // ---------- screen ----------
-  const ME_C = '#FFC08A', OPP_C = '#FF9C9C';
+  const IN_C = '#E0673A';   // preflop: in the range
+  // hands no longer in the range, by how they left (cool colours, apart from the warm in-range ones)
+  const RAISE_C = '#3F63B5';   // hands that left by raising (e.g. AA after the BB only calls); folded / checked hands are simply empty
   const bcard = c => `<div class="bcard${/[hd]/.test(c[1]) ? ' r' : ''}"><b>${c[0] === 'T' ? '10' : c[0]}</b><i>${SYM[c[1]]}</i></div>`;
   const pretty = b => b.match(/../g).map(c => (c[0] === 'T' ? '10' : c[0]) + SYM[c[1]]).join(' ');
   const amt = a => a.split(' ')[1];
@@ -169,23 +182,40 @@
   function state(n) {
     const H = L.H, one = HANDS.map(() => 1);
     if (n === 0) return { me: one, opp: one };
-    if (n === 1) return { me: H.pre0.me, opp: H.pre0.opp };
+    if (n === 1) return { me: H.pre0.me, opp: H.pre0.opp, meR: H.pre0.meR, oppR: H.pre0.oppR };
     return H.flop[n - 2];
   }
   const SHOW = [[0, 1], [1, 2], [2, 3], [3, 4]];   // question i: asked on state a, answered on state b
-  function cell(w, i, grp, col, big, mark) {
-    const h = HANDS[i], x = w[i], on = x > 0.004, bg = grp ? GC[L.H.gr[i]] : col;
-    return `<div class="${mark && h === mark ? 'mk' : ''}" style="--o:${on ? Math.max(0.25, x) : 0.08};--bg:${bg}">${big ? `<b>${h}</b>${on ? `<small>${Math.round(x * 100)}</small>` : ''}` : ''}</div>`;
+  // a cell: in-range hands fill from the bottom by the share still in (colour = hand group on the flop); hands that left show how they left
+  // a cell. Small grid: solid = mostly in (50%+), half = sometimes, empty = gone; blue = left by raising.
+  // Enlarged grid: the colour fills from the bottom by the exact share still in, with the hand name and the %.
+  const colOf = (S, i) => S.meG ? C3[g3(L.H.gr[i])] : IN_C;
+  const raised = (S, side, i) => { const rm = S[side + 'R']; return !(S[side][i] > 0.004) && !!rm && rm[i] === 'r'; };
+  function cell(S, side, i, big, mark) {
+    const h = HANDS[i], x = S[side][i], on = x > 0.004, r = raised(S, side, i), bg = r ? RAISE_C : colOf(S, i);
+    const lv = r ? 'full' : !on ? 'none' : big ? 'fill' : x >= 0.5 ? 'full' : 'half';
+    const st = `--bg:${bg};--h:${r ? 100 : on ? Math.max(12, Math.round(x * 100)) : 0}%`;
+    return `<div class="${mark && h === mark ? 'mk ' : ''}${lv}${r ? ' rz' : ''}${S.meG && on && g3(L.H.gr[i]) === 0 ? ' dk' : ''}" style="${st}">${big ? `<b>${h}</b>${on ? `<small>${Math.round(x * 100)}</small>` : ''}` : ''}</div>`;
   }
-  const grid = (w, grp, col, big, mark) => `<div class="rlG${big ? ' rlBig' : ''}">${HANDS.map((h, i) => cell(w, i, grp, col, big, mark)).join('')}</div>`;
-  const bars = (g, was) => `<div class="rlBars">${G4.map((t, k) => `<div style="--k:${GC[k]}"><span>${t}</span><b>${Math.round(g[k])}%</b><u>${was ? `<s style="width:${was[k]}%"></s>` : ''}<i style="width:${g[k]}%"></i></u></div>`).join('')}</div>`;
+  const grid = (S, side, big, mark) => `<div class="rlG${big ? ' rlBig' : ' rlS'}">${HANDS.map((h, i) => cell(S, side, i, big, mark)).join('')}</div>`;
+  // the legend: only what this grid shows
+  function legend(S, side, big) {
+    const k = S.meG ? G3.map((t, j) => [C3[j], t]) : [[IN_C, 'In']];
+    if (HANDS.some((h, i) => raised(S, side, i))) k.push([RAISE_C, 'Raised instead']);
+    return `<div class="rlLeg">${k.map(([c, t]) => `<span style="--k:${c}">${t}</span>`).join('')}${big ? '' : '<span class="half" style="--k:#8A8478">Sometimes</span>'}</div>`;
+  }
+  // two bars (question 2: who has more top pair or better)
+  const vs = (a, b) => `<div class="rlVs"><small>Top pair or better</small>${[[ON(L.H.opp), a, 'opp'], ['You', b, 'me']].map(([n, x, c]) => `<div class="${c}"><span>${n}</span><u><i style="width:${Math.min(100, x * 2)}%"></i></u><b>${r0(x)}%</b></div>`).join('')}</div>`;
   // outlined cell: the hand asked about in question 1 (in the caller's grid), else your own hand when you came from a table
   const markOf = side => { const who = side === 'me' ? L.H.me : L.H.opp; return L.i === 0 && who === L.H.pre0.caller ? L.qs[0].hand : side === 'me' ? L.mark : null; };
-  function pane(side, S, W) {
-    const me = side === 'me', who = me ? L.H.me : L.H.opp, w = S[side], grp = L.H && S.meG, g = grp ? S[side + 'G'] : null, wg = W && W.meG && grp ? W[side + 'G'] : null;
-    const pct = mass(w, grp ? L.H.ub : null) / (grp ? 1176 : 1326) * 100;
-    return `<button class="rlCard ${side}" data-s="${side}"><div class="rlHd"><b>${me ? `What ${ON(L.H.opp)} puts you on` : `${ON(who)}'s hands`}</b><small>${who} · ${Math.round(pct)}% of hands <em>⤢</em></small></div>
-      ${grid(w, grp, me ? ME_C : OPP_C, 0, markOf(side))}${g ? bars(g, wg) : `<div class="rlBars pre"><p>${me ? 'Bright = still in your range' : 'Bright = still in their range'}</p></div>`}</button>`;
+  // the side each question is about (shown first; the other one is one tap away)
+  const askSide = i => { const H = L.H, p = i === 0 ? H.pre0.caller : i === 1 ? H.opp : i === 2 ? H.ip : H.oop; return p === H.me ? 'me' : 'opp'; };
+  function pane(side, S) {
+    const me = side === 'me', grp = !!S.meG, pct = mass(S[side], grp ? L.H.ub : null) / (grp ? 1176 : 1326) * 100;
+    const tab = sd => `<button class="rlTab ${sd}${sd === side ? ' on' : ''}" data-t="${sd}">${sd === 'me' ? 'Your range' : `${ON(L.H.opp)}'s range`}</button>`;
+    return `<div class="rlTabs">${tab('opp')}${tab('me')}</div>
+      <button class="rlCard one ${side}" data-s="${side}"><small class="rlSub"><span>${me ? `As ${ON(L.H.opp)} sees you` : `${ON(L.H.opp)} · ${L.H.opp}`} · ${Math.round(pct)}% of hands</span><em>⤢ Tap for %</em></small>
+      ${grid(S, side, 0, markOf(side))}${legend(S, side)}</button>`;
   }
   function say(i) {
     const H = L.H, P = H.pre0.pre, nm = p => p === H.me ? 'You' : ON(p) + ` (${p})`, v = (p, a) => { const w = a.split(' ')[0].toLowerCase(); return `${nm(p)} ${p === H.me ? w : w + 's'}${a.split(' ')[1] ? ' ' + a.split(' ')[1] + 'bb' : ''}`; };
@@ -195,27 +225,69 @@
     return `${v(H.oop, 'Call')}.`;
   }
   function draw() {
-    const H = L.H, i = L.i, Q = L.qs[i], done = L.ans != null, [a, b] = SHOW[i], S = state(done ? b : a), W = done ? state(a) : null;
+    const H = L.H, i = L.i, Q = L.qs[i], done = L.ans != null, [a, b] = SHOW[i], S = state(done ? b : a);
     const flop = i >= 1;
     $('#lbTop').innerHTML = `<button class="rlSpot" id="rlSpotB"><span class="rlMax">6-max</span><b>Cash ${H.st}bb · ${H.kind === '3bp' ? '3-bet pot' : 'raised pot'}</b><em>Change ▾</em></button>`;
-    $('#rlBoard').innerHTML = flop ? H.board.match(/../g).map(bcard).join('') : '<div class="bcard back"></div><div class="bcard back"></div><div class="bcard back"></div>';
-    const bub = i === 0 ? [H.pre0.caller === H.opp ? 'CALL' : '', H.pre0.caller === H.me ? 'CALL' : ''] : i === 2 ? [H.oop === H.opp ? 'CHECK' : 'BET', H.oop === H.me ? 'CHECK' : 'BET'] : i === 3 ? [H.oop === H.opp ? 'CALL' : '', H.oop === H.me ? 'CALL' : ''] : ['', ''];
-    [['#rlBubO', bub[0]], ['#rlBubM', bub[1]]].forEach(([q, t]) => { const e = $(q); e.textContent = t; e.classList.toggle('hidden', !t); });
+    if (L.shown !== i) { L.shown = i; play(i); }   // a new step plays its moves on the felt; redraws keep the felt as it is
+    if (L.tabFor !== i) { L.tabFor = i; L.tab = askSide(i); }
     $('#rlRest').innerHTML = `      <div class="rlSteps">${[0, 1, 2, 3].map(k => `<i class="${k < i || (k === i && done) ? 'on' : k === i ? 'now' : ''}"></i>`).join('')}</div>
       <div class="rlSay">${say(i)}</div>
-      <div class="rlTwo${done ? '' : ' ask'}">${pane('opp', S, W)}${pane('me', S, W)}</div>
+      ${i === 1 && done && !L.tab ? `<div class="rlTabs">${['opp', 'me'].map(sd => `<button class="rlTab ${sd}" data-t="${sd}">${sd === 'me' ? 'Your range' : `${ON(H.opp)}'s range`}</button>`).join('')}</div>${vs(top2(S.oppG), top2(S.meG))}` : pane(L.tab, S)}
       <div class="rlQ"><p>${Q.q}</p><div class="tActs">${Q.o.map((o, k) => `<button class="act${done ? (k === Q.a ? ' ans' : k === L.ans ? ' miss' : '') : ''}" data-k="${k}" ${done ? 'disabled' : ''}>${o}</button>`).join('')}</div>
         ${done ? `<div class="rlWhy"><b class="${L.ans === Q.a ? '' : 'no'}">${L.ans === Q.a ? 'Right.' : 'Not quite.'}</b> ${Q.why}</div><button class="pill hot" id="rlNext">${i < 3 ? 'Next' : 'New hand'}</button>` : '<small class="rlHint">Answer first, then the ranges update.</small>'}</div>`;
     $('#rlSpotB').onclick = () => { sfx('tap'); picker(); };
     $$('#lab .rlQ .act').forEach(b => b.onclick = () => answer(+b.dataset.k));
     $$('#lab .rlCard').forEach(c => c.onclick = () => zoom(c.dataset.s));
+    $$('#lab .rlTab').forEach(t => t.onclick = () => { if (t.dataset.t === L.tab) return; sfx('tap'); L.tab = t.dataset.t; draw(); });
     const nx = $('#rlNext'); if (nx) nx.onclick = () => { sfx('tap'); if (L.i < 3) { L.i++; L.ans = null; draw(); } else newHand(); };
+  }
+  // ---------- the moves on the felt (user 12-24: show the betting, not only a sentence): chips go out seat by seat, the pot grows, the flop turns ----------
+  // money: each player's chips in front this street; the pot pill counts everything in the middle and in front
+  function moves(i) {
+    const H = L.H, ev = [];
+    if (i === 0) H.pre0.pre.forEach(([p, a], k) => ev.push({ p, w: k ? a.split(' ')[0] : 'Open', to: +a.split(' ')[1] }));
+    if (i === 1) ev.push({ sweep: 1 }, { flop: 1 });
+    if (i === 2) ev.push({ p: H.oop, w: 'Check' }, { p: H.ip, w: 'Bet', to: +H.bet.split(' ')[1] });
+    if (i === 3) ev.push({ p: H.oop, w: 'Call', to: +H.bet.split(' ')[1] });
+    return ev;
+  }
+  function apply(T, e) {
+    if (e.sweep) { T.front = {}; T.bub = {}; T.last = null; return; }
+    if (e.flop) { T.flop = true; return; }
+    T.bub = Object.assign({}, T.bub, { [e.p]: e.w + (e.to && e.w !== 'Call' ? ' ' + e.to : '') }); T.last = e.p;
+    if (e.to) { T.pot += e.to - (T.front[e.p] || 0); T.front = Object.assign({}, T.front, { [e.p]: e.to }); }
+  }
+  // the felt at the start of step i (blinds posted), or after it
+  function feltAt(i, after) {
+    const H = L.H, T = { pot: 1.5, front: {}, bub: {}, flop: false, last: null };
+    ['SB', 'BB'].forEach(p => { if (p === H.oop || p === H.ip) T.front[p] = p === 'SB' ? 0.5 : 1; });
+    for (let k = 0; k < i + (after ? 1 : 0); k++) { T.bub = {}; T.last = null; moves(k).forEach(e => apply(T, e)); }
+    if (!after) { T.bub = {}; T.last = null; }
+    return T;
+  }
+  function paintFelt(T, anim) {
+    const H = L.H, bd = $('#rlBoard'); if (!bd) return;
+    const flopNow = T.flop && !bd.querySelector('.bcard:not(.back)');
+    if (flopNow || !T.flop) bd.innerHTML = T.flop ? H.board.match(/../g).map((c, k) => bcard(c).replace('class="bcard', `style="animation-delay:${anim ? k * .18 : 0}s" class="bcard`)).join('') : '<div class="bcard back"></div><div class="bcard back"></div><div class="bcard back"></div>';
+    [[H.opp, '#rlBubO', '#rlBetO'], [H.me, '#rlBubM', '#rlBetM']].forEach(([p, b, c]) => {
+      const e = $(b), t = T.bub[p] || ''; e.textContent = t.toUpperCase(); e.classList.toggle('hidden', !t); if (anim && T.last === p) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+      const m = T.front[p], ch = $(c); ch.innerHTML = m ? `<div class="stk">${chipStack(m >= 10 ? 3 : 2)}</div><span class="amt">${+m.toFixed(1)}</span>` : ''; ch.className = 'bet rlBet' + (anim && T.last === p && m ? ' in' : '');
+    });
+    $('#rlPot').textContent = `Pot ${+T.pot.toFixed(1)}bb`;
+  }
+  // play step i: one move every 0.65 s; a tap on the felt jumps to the end
+  function play(i) {
+    (L.tm || []).forEach(clearTimeout); L.tm = [];
+    const T = feltAt(i, false); paintFelt(T, false);
+    const ev = moves(i), end = () => { (L.tm || []).forEach(clearTimeout); L.tm = []; paintFelt(feltAt(i, true), false); };
+    ev.forEach((e, k) => L.tm.push(setTimeout(() => { apply(T, e); paintFelt(T, true); sfx(e.flop ? 'flip' : e.w === 'Check' ? 'tap' : e.w ? (e.w === 'Call' ? 'call' : 'raise') : 'tap'); }, 350 + k * 650)));
+    const f = $('.rlFelt'); if (f) f.onclick = () => { if (L.tm.length) { sfx('tap'); end(); } };
   }
   // the felt with the two fruits (the opponent's regular, your peach): built once per hand, the board and the speech bubbles change per step
   function felt() {
     const H = L.H;
     $('#lbMain').innerHTML = `<div class="rlFelt"><div class="rlSeat opp"><canvas id="rlOppRv"></canvas><span>${ON(H.opp)} · ${H.opp}</span><i class="rlBub hidden" id="rlBubO"></i></div>
-      <div class="rlBoard" id="rlBoard"></div><div class="rlSeat me"><canvas id="rlMeRv"></canvas><span>You · ${H.me}</span><i class="rlBub hidden" id="rlBubM"></i></div></div><div id="rlRest"></div>`;
+      <div class="rlBoard" id="rlBoard"></div><i class="rlPot" id="rlPot"></i><div class="bet rlBet" id="rlBetO"></div><div class="bet rlBet" id="rlBetM"></div><div class="rlSeat me"><canvas id="rlMeRv"></canvas><span>You · ${H.me}</span><i class="rlBub hidden" id="rlBubM"></i></div></div><div id="rlRest"></div>`;
     (L.rv || []).forEach(r => r && r.cleanup()); const k = L.rv = [];
     [['#rlOppRv', OPP[H.opp]], ['#rlMeRv', 'F_Hero', 'State Machine 1', true]].forEach(([sel, ab, sm, bind], n) =>
       makeRive($(sel), ab, sm, bind).then(r => { if (!r) return; if (L.rv !== k) return r.cleanup(); k[n] = r; }));
@@ -223,18 +295,19 @@
   function answer(k) {
     if (L.ans != null) return;
     const Q = L.qs[L.i]; L.ans = k; sfx(k === Q.a ? 'good' : 'bad');
+    if (L.i === 1) L.tab = null;   // the flop answer shows two bars (who has more top pair or better); a tab brings a grid back
     draw();
     const [ro, rm] = L.rv || [];
     fire(ro, k === Q.a ? 'shrug' : 'smug'); fire(rm, k === Q.a ? 'correct' : 'wrong');
   }
   // a grid opened big: hand names and the share of each hand still in the range
   function zoom(side) {
-    sfx('tap'); const H = L.H, i = L.i, done = L.ans != null, S = state(done ? SHOW[i][1] : SHOW[i][0]), grp = !!S.meG, me = side === 'me';
+    sfx('tap'); const H = L.H, i = L.i, done = L.ans != null, S = state(done ? SHOW[i][1] : SHOW[i][0]), me = side === 'me';
     const z = document.createElement('div'); z.id = 'rlZoom';
-    z.innerHTML = `<div class="sheetBox"><div class="rlZh"><b>${me ? `What ${ON(H.opp)} puts you on` : `${ON(H.opp)}'s hands`}</b><button class="icon" aria-label="Close">✕</button></div>
-      <p class="rlZs">${say(i)} ${done ? '' : '(before the move)'} Number = % of that hand still in the range.</p>
-      ${grid(S[side], grp, me ? ME_C : OPP_C, 1, markOf(side))}
-      ${grp ? `<div class="rlLeg">${G4.map((t, k) => `<span style="--k:${GC[k]}">${t}</span>`).join('')}</div>` : ''}</div>`;
+    z.innerHTML = `<div class="sheetBox"><div class="rlZh"><b>${me ? `Your range <small>as ${ON(H.opp)} sees it</small>` : `${ON(H.opp)}'s range`}</b><button class="icon" aria-label="Close">✕</button></div>
+      <p class="rlZs">${done ? 'After' : 'Before'} this step: ${say(i)} The number is the % of that hand still in.</p>
+      ${grid(S, side, 1, markOf(side))}
+      ${legend(S, side, 1)}</div>`;
     $('#place').appendChild(z);
     const close = () => { sfx('tap'); z.remove(); };
     z.onclick = e => { if (e.target === z || e.target.closest('.icon')) close(); };
@@ -261,7 +334,7 @@
     for (const n of names) {
       const sp = await loadData('flop/' + n), st = L.idx[n].st, bs = shuffle(Object.keys(sp.boards));
       if (ctx && ctx.board) bs.unshift(ctx.board);
-      for (const b of bs) { const H = build(cash, sp, st, b, ctx && ctx.me); if (H) { Object.assign(L, { H, qs: questions(H), i: 0, ans: null, st, kind: sp.kind, mark: ctx ? ctx.mark : null }); felt(); return draw(); } }
+      for (const b of bs) { const H = build(cash, sp, st, b, ctx && ctx.me); if (H) { Object.assign(L, { H, qs: questions(H), i: 0, ans: null, st, kind: sp.kind, mark: ctx ? ctx.mark : null }); L.shown = -1; felt(); return draw(); } }
     }
     $('#lbMain').innerHTML = '<p class="fqSub">No hand here can be shown exactly yet. Try another stack.</p>';
   }

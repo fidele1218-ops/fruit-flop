@@ -496,24 +496,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rlFelt{position:relative;display:flex;align-items:center;justify-content:space-between;height:118px;margin:4px 0 0;padding:0 10px;border-radius:70px;background:radial-gradient(ellipse at 50% 40%,#3E9A62 0,#2E7D4F 60%,#256A42 100%);border:4px solid #1B1A17;box-shadow:inset 0 0 0 5px #8A5A2B,inset 0 0 0 7px #1B1A17,0 6px 0 rgba(0,0,0,.35)}
 .rlSeat{position:relative;display:flex;flex-direction:column;align-items:center;width:86px}.rlSeat canvas{width:92px;height:92px;margin:-34px 0 -10px}
 .rlSeat span{font-weight:800;font-size:12px;padding:2px 8px;border:2px solid #1B1A17;border-radius:999px;background:#FFFDF8;white-space:nowrap;z-index:1}.rlSeat.me span{background:#FFC08A}.rlSeat.opp span{background:#FF9C9C}
-.rlBub{position:absolute;top:-30px;font-style:normal;font-weight:800;font-size:12px;padding:3px 8px;border:2px solid #1B1A17;border-radius:10px;background:#FFFDF8;box-shadow:2px 2px 0 #1B1A17;animation:gtIn .3s ease-out}.rlSeat.opp .rlBub{left:62px}.rlSeat.me .rlBub{right:62px}
+.rlBub{position:absolute;top:-30px;font-style:normal;font-weight:800;font-size:12px;padding:3px 8px;border:2px solid #1B1A17;border-radius:10px;background:#FFFDF8;box-shadow:2px 2px 0 #1B1A17;animation:gtIn .3s ease-out;white-space:nowrap;z-index:3}.rlSeat.opp .rlBub{left:30px}.rlSeat.me .rlBub{right:30px}
 .rlBoard{display:flex;gap:4px}.rlBoard .bcard{width:38px;height:52px}.rlBoard .bcard b{font-size:18px}.rlBoard .bcard i{font-size:15px}
 .bcard.back{background:repeating-linear-gradient(45deg,#C0392B 0 4px,#A93226 4px 8px);animation:none}
-.rlSteps{display:flex;gap:5px;justify-content:center}.rlSteps i{width:26px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.rlSteps i.on{background:#FFE08A}.rlSteps i.now{background:#FFE08A;opacity:.5}
+.rlSteps{display:flex;margin-top:14px;gap:5px;justify-content:center}.rlSteps i{width:26px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.rlSteps i.on{background:#FFE08A}.rlSteps i.now{background:#FFE08A;opacity:.5}
 .rlSay{text-align:center;font-weight:700;font-size:15px;line-height:1.25;color:#EDE8DC;min-height:19px}
-.rlTwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .rlCard{display:flex;flex-direction:column;gap:5px;padding:7px 6px 7px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFFDF8;box-shadow:3px 3px 0 #1B1A17;text-align:left;font-family:'Space Grotesk',system-ui;color:#1B1A17}
-.rlHd b{display:block;font-size:12.5px;line-height:1.15;min-height:29px}.rlCard.opp .rlHd b{color:#C8322A}.rlCard.me .rlHd b{color:#B5651D}
-.rlHd small{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#6E695E}.rlHd em{font-style:normal;font-size:13px;color:#1B1A17}
 .rlG{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;background:#1B1A17;border:2px solid #1B1A17;border-radius:4px;overflow:hidden}
 .rlG div{aspect-ratio:1;position:relative;background:#FFFDF8}.rlG div::before{content:'';position:absolute;inset:0;background:var(--bg);opacity:var(--o);transition:opacity .45s}
 .rlG div.mk{outline:2.5px solid #1B1A17;outline-offset:-2px;z-index:1}.rlG div.mk::after{content:'';position:absolute;inset:1px;border:1.5px solid #FFFDF8}
 .rlG.rlBig div{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.rlG.rlBig b,.rlG.rlBig small{position:relative;font-weight:800}.rlG.rlBig b{font-size:9.5px}.rlG.rlBig small{font-size:8.5px;font-weight:700;opacity:.8}
-.rlTwo.ask .rlG div::before{opacity:calc(var(--o) * .55)}
-.rlBars{display:flex;flex-direction:column;gap:3px}.rlBars div{display:grid;grid-template-columns:1fr auto;column-gap:4px;font-size:11px;font-weight:700;align-items:center}
-.rlBars span{display:flex;align-items:center;gap:4px;white-space:nowrap}.rlBars span:before{content:'';width:9px;height:9px;border-radius:2px;border:1.5px solid #1B1A17;background:var(--k)}
-.rlBars u{grid-column:1/3;position:relative;height:7px;border-radius:4px;background:#EDE7DA;overflow:hidden}.rlBars u i,.rlBars u s{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.rlBars u i{background:var(--k);transition:width .5s}.rlBars u s{background:#B9B2A3;opacity:.6}
-.rlBars.pre p{margin:2px 0 0;font-size:11px;font-weight:600;color:#6E695E;line-height:1.25}
 .rlQ{display:flex;flex-direction:column;gap:8px;background:#FFFDF8;border:2.5px solid #1B1A17;border-radius:16px;padding:10px;box-shadow:3px 3px 0 #1B1A17}
 .rlQ p{margin:0;text-align:center;font-weight:800;font-size:16px;line-height:1.2}.rlQ .act{height:46px;font-size:15px;line-height:1.1;padding:0 4px;background:#FFFDF8}.rlQ .act.ans{background:#C9E8C9}
 .rlHint{text-align:center;font-size:12px;font-weight:600;color:#6E695E}.rlWhy{font-size:13.5px;line-height:1.3}.rlWhy b{color:#1E8C4E}.rlQ .pill{flex:none;height:46px}
@@ -522,7 +514,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rlZs{margin:0;font-size:13px;color:#6E695E;line-height:1.3}.rlLeg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;font-weight:700}.rlLeg span{display:flex;align-items:center;gap:4px}.rlLeg span:before{content:'';width:11px;height:11px;border-radius:3px;border:1.5px solid #1B1A17;background:var(--k)}
 .rlLab{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}.rlChips{display:flex;gap:6px}.rlChips button{flex:1;padding:8px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 14px 'Space Grotesk',system-ui}.rlChips button.on{background:#1B1A17;color:#FFE08A}
 .rlG{grid-template-columns:repeat(13,minmax(0,1fr));width:100%}.rlG div{min-width:0;overflow:hidden}.rlG.rlBig b{font-size:10px}
-.rlHd b{min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.rlCard{gap:4px;padding:6px 6px}
 .rlFelt{height:108px}.rlSeat canvas{width:86px;height:86px;margin:-30px 0 -10px}
-.rlBars.pre{display:none}.rlQ{gap:6px;padding:9px}.rlQ p{font-size:15px}.rlQ .act{height:42px}.rlQ .pill{height:42px}.rlWhy{font-size:13px}
 .rlWhy b.no{color:#D3122F}
+/* Range Lab cells (12-24, simpler): small grid solid = mostly in, half = sometimes, empty = gone, blue = raised instead; enlarged grid fills by the exact share */
+.rlG div{background:#FFF8EF}.rlG div::before{top:auto;height:var(--h);background:var(--bg);opacity:1;transition:height .45s}
+.rlG div.full::before{height:100%}.rlG div.none::before{height:0}.rlG div.none{background:#FFFDF8}.rlG.rlS div.half::before{height:100%;background:linear-gradient(135deg,transparent 50%,var(--bg) 50%)}
+.rlG.rlBig b,.rlG.rlBig small{color:#1B1A17}.rlG.rlBig div.dk b,.rlG.rlBig div.dk small,.rlG.rlBig div.rz b{color:#FFFDF8}.rlG.rlBig div.none b{opacity:.45}
+.rlPot{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-style:normal;font-weight:800;font-size:12px;padding:2px 10px;border:2px solid #1B1A17;border-radius:999px;background:#FFE08A;white-space:nowrap;z-index:2}
+.rlFelt .rlBet{position:absolute;bottom:-15px;width:auto;margin:0;display:flex;align-items:center;gap:2px;z-index:2}.rlFelt .rlBet .amt{font-size:12px;padding:0 3px}.rlFelt .rlBet .stk{transform:scale(.8)}
+#rlBetO{left:104px}#rlBetM{right:104px}
+.rlFelt{cursor:pointer}
+.rlZh b small{display:block;font-size:12px;font-weight:700;color:#6E695E}
+.rlLeg span.half:before{background:linear-gradient(135deg,#FFFDF8 50%,var(--k) 50%)}
+.rlTabs{display:flex;gap:6px;margin-bottom:-2px;position:relative;z-index:1;padding:0 8px}
+.rlTab{flex:1;height:34px;border:2.5px solid #1B1A17;border-bottom:0;border-radius:12px 12px 0 0;background:#3A3F55;color:#C9C3B4;font:800 13.5px 'Space Grotesk',system-ui}
+.rlTab.on{background:#FFFDF8;color:#C8322A}.rlTab.me.on{color:#B5651D}
+.rlCard.one{width:100%;gap:6px;padding:8px}.rlSub{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;font-weight:700;color:#6E695E}.rlSub em{font-style:normal;color:#1B1A17;white-space:nowrap}
+.rlCard.one .rlG{width:60%;margin:0 auto}.rlCard.one .rlLeg{justify-content:center;font-size:12px;gap:3px 10px}
+.rlVs{position:relative;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFFDF8;box-shadow:3px 3px 0 #1B1A17;font-family:'Space Grotesk',system-ui;color:#1B1A17}
+.rlVs small{font-size:12px;font-weight:800;color:#6E695E}.rlVs div{display:grid;grid-template-columns:52px 1fr 38px;align-items:center;gap:6px;font-weight:800;font-size:13px}.rlVs b{text-align:right}
+.rlVs u{height:10px;border-radius:5px;background:#EDE7DA;overflow:hidden}.rlVs i{display:block;height:100%;background:#B3202E;border-radius:5px}.rlVs .me i{background:#E0673A}
