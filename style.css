@@ -291,7 +291,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mZoom{position:fixed;inset:0;background:rgba(27,26,23,.6);display:grid;place-items:center;z-index:50;padding:18px}#mZoom.hidden{display:none}
 .mBig{width:100%;max-width:360px;background:#FFFDF8;border:9px solid #8A5A2B;outline:3px solid #1B1A17;padding:16px}.mBig>b{font-size:20px;display:block}.mBig strong{display:block;font-size:60px;line-height:1.05;color:#FF5A36;margin:8px 0 4px}
 .mRow{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-top:8px}.mRow span{width:118px}.mRow i{flex:1;height:14px;border:2px solid #1B1A17;border-radius:7px;overflow:hidden;background:#EFE6D2}.mRow u{display:block;height:100%;background:#FF5A36}.mRow b{width:52px;text-align:right}
-.mFr strong.mQ{color:#8A6A40!important;background:#F4EBD6;border:2.5px dashed #8A6A40;border-radius:12px;width:56px;height:56px;display:grid!important;place-items:center;font-size:30px!important}
+.mFr strong.mQ{color:#1B1A17!important;display:block!important;text-align:center;font-size:40px!important;font-weight:800}
 .mBig strong{animation:mReveal .35s ease-out}@keyframes mReveal{from{transform:scale(.4);opacity:0}}
 .mBig p{margin:12px 0 0;font-family:'Caveat',cursive;font-size:22px;font-weight:700;color:#1E8C4E;line-height:1.1}
 .mFr .mc{min-width:21px;height:29px;font-size:14px}.mFr .mHand{gap:2px}
@@ -323,7 +323,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mWall{flex-direction:row;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;gap:28px;padding:44px 55px 16px;margin:0 -16px;scrollbar-width:none}#mWall::-webkit-scrollbar{display:none}
 #mWall .mFr{flex:0 0 280px;scroll-snap-align:center;flex-direction:column;align-items:stretch;text-align:center;min-height:300px;justify-content:space-between;padding:20px 16px}
 #mWall .mFr b{font-size:21px}#mWall .mFr .mHand{justify-content:center;margin-top:14px}#mWall .mFr .mBoard{margin:10px auto 0}
-#mWall .mFr .mc{min-width:30px;height:40px;font-size:18px}#mWall .mFr strong.mQ{margin:14px auto 0;width:64px;height:64px}
+#mWall .mFr .mc{min-width:30px;height:40px;font-size:18px}#mWall .mFr strong.mQ{margin:14px auto 0}
 #mNav{display:flex;align-items:center;justify-content:center;gap:18px;color:#F2EEE4;font-weight:800;font-size:16px}
 #mNav button{width:46px;height:46px;border-radius:50%;border:2.5px solid #F2EEE4;background:transparent;color:#F2EEE4;font-size:20px;font-weight:800}#mNav button:disabled{opacity:.3}
 

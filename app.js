@@ -42,8 +42,8 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 't15', kind: 'tourney', name: 'Tourney 15', sub: '15bb · open, limp, call, 3-bet, all-in', mark: '15', felt: '#FFC4A0', data: 'tourney', dead: 1, filter: s => s.st === 15 },
   { id: 'tpush', kind: 'tourney', name: 'Push/Fold 10', sub: '4-10bb · all-in, call, SB limp', mark: '10', felt: '#FFB8A0', data: 'tourney', dead: 1, filter: s => s.st <= 10 },
   { id: 'tmain', kind: 'tourney', name: 'Main Event', sub: '4-40bb · every spot', mark: '🏆', felt: '#2E2A3A', data: 'tourney', dead: 1 },
-  { id: 'bubble', kind: 'tourney', row: 'ICM', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
-  { id: 'ftable', kind: 'tourney', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
+  { id: 'bubble', kind: 'tourney', row: 'ICM', chip: '#FF8FC8', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
+  { id: 'ftable', kind: 'tourney', chip: '#3FC7B4', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] })),
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
   { id: 'triver', kind: 'tourney', row: 'River', name: 'River tables', sub: '15-40bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
@@ -406,6 +406,10 @@ $$('.tog').forEach(t => t.onclick = () => {
   if (k === 'bg2') { Object.keys(BG).forEach(id => { BG[id].r && BG[id].r.cleanup(); delete BG[id]; }); roomAb = null; }   // rooms rebuild with the other set next time they show
 });
 // ---------- lobby ----------
+// lobby chips: one colour per stack depth, the same in every row, so neighbouring tables never look alike (user 12-23: too similar);
+// the felt colour (T.felt) stays for the table itself
+const DEPTH_CHIP = { 100: '#8FD16A', 60: '#5FA8FF', 40: '#FFC93C', 25: '#FF9A3C', 20: '#FF7A9C', 15: '#E5484D', 10: '#B48CFF' };
+const chipOf = T => T.chip || DEPTH_CHIP[+T.mark] || T.felt;
 function drawLobby() {
   const box = $('#tables'); box.innerHTML = '';
   const K = window.LOBBY || 'cash'; bgSync();
@@ -418,11 +422,11 @@ function drawLobby() {
     const b = document.createElement('button');
     b.className = 'tbl' + (T.soon ? ' soon' : open ? '' : ' locked');
     // a poker chip with the stack, the name with its depth, the moves you practise as one line of dots, and on the right what it costs and your best
-    const [depth, moves = ''] = T.sub.split(' · '), dark = parseInt(T.felt.slice(1, 3), 16) < 128;
+    const depth = T.sub.split(' · ')[0], col = chipOf(T), dark = parseInt(col.slice(1, 3), 16) * .3 + parseInt(col.slice(3, 5), 16) * .59 + parseInt(col.slice(5, 7), 16) * .11 < 110;
     const tag = T.soon ? '<span class="tg">Soon</span>' : gate ? '<span class="tg lk">🔒</span>' : '';
     const need = gate ? `<div class="need">Clear ${prevTable(T).name} 10/10 to open</div>` : '';
-    b.innerHTML = `<div class="mk${dark ? ' dk' : ''}${String(T.mark).length > 2 ? ' l3' : ''}" style="--f:${T.felt}"><b>${T.mark}</b></div>
-      <div class="tx"><div class="nm">${T.name} <small>${depth}</small></div><div class="sb">${moves.split(', ').map(m => `<i>${m}</i>`).join('')}</div>${need}</div>
+    b.innerHTML = `<div class="mk${dark ? ' dk' : ''}${String(T.mark).length > 2 ? ' l3' : ''}" style="--f:${col}"><b>${T.mark}</b></div>
+      <div class="tx"><div class="nm">${T.name} <small>${depth}</small></div>${need}</div>
       <div class="rt">${tag}${best ? `<em>${best}%</em>` : ''}</div>`;
     b.onclick = () => {
       const host = t => window.BC_HOST && BC_HOST('lobby', t);   // the pineapple at the top of the list reacts
