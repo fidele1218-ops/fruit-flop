@@ -354,43 +354,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Range Lab */
 #lab{display:flex;flex-direction:column;gap:8px;padding-bottom:24px}
-.lbRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.lbRow span{width:8px}
-.lbRow button{padding:5px 11px;border:2.5px solid #1B1A17;border-radius:999px;background:#FFFDF8;font-weight:800;font-size:15px}.lbRow button.on{background:#1B1A17;color:#FFFDF8}
-.lbRow button:disabled{opacity:.4}.lbRow.end{margin-top:4px}
-.lbLine{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;row-gap:4px;font-size:15px;line-height:1.5;min-height:24px}.lbLine span{font-weight:800;padding:1px 7px;border-radius:8px;background:#F4EFE4;white-space:nowrap}
-.lbLine span.raise{background:#FFC9B8}.lbLine span.call{background:#BFD7FF}.lbLine span.flop{background:#CFE6CF}.lbLine em{font-style:normal;margin:0 3px;color:#6E695E}
-.lbH{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;padding:0 4px}.lbH span{color:#6E695E;font-weight:700}
-.lbG{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;border:2px solid #1B1A17;background:#1B1A17}
-.lbG div{aspect-ratio:1;position:relative;background:#FFFDF8}.lbG div::before{content:'';position:absolute;inset:0;background:var(--bg);opacity:var(--o);transition:opacity .45s}
-.lbG b{position:relative;font-size:8.5px;font-weight:700;display:flex;align-items:center;justify-content:center;height:100%;color:#1B1A17}
-.lbBoard{display:flex;gap:6px;justify-content:center;align-items:center;min-height:44px;font-size:15px;color:#6E695E;font-weight:700}
-.lbBoard button{margin-left:8px;padding:5px 10px;border:2.5px solid #1B1A17;border-radius:999px;background:#FFFDF8;font-weight:800;font-size:14px}
-.lbC{font-style:normal;width:34px;height:44px;border:2.5px solid #1B1A17;border-radius:7px;background:#FFFDF8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#1B1A17}.lbC.r{color:#D3122F}
-.lbActs{display:flex;gap:6px}.lbActs .act{flex:1;height:auto;min-height:52px;flex-direction:column;gap:0;font-size:16px;line-height:1.15;padding:4px 2px}.lbActs .act small{font-size:14px;font-weight:700}.lbActs .act:disabled{opacity:.35}
 #streetNav button.emo i{font-style:normal;font-size:26px;line-height:44px;height:44px;display:block}#streetNav button.emo span{padding:0!important;font-size:12px!important}
-.lbSet{display:flex;flex-wrap:wrap;gap:5px}.lbSet button{flex:1 1 45%;padding:5px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17}.lbSet button.on{background:#FFE08A}
-.lbPair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lbPair.zoom{grid-template-columns:1fr}
-.lbPair .lbH{font-size:13px;padding:0 1px 3px}.lbPair:not(.zoom) .lbG b{display:none}.lbPair .lbG{cursor:zoom-in}.lbPair.zoom .lbG{cursor:zoom-out}
 /* Range Lab v2: spot chip, fruit players, equity, hand types, legend */
-.lbSpot{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 12px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFFDF8;font:800 16px 'Space Grotesk',system-ui;color:#1B1A17}.lbSpot span{font-size:14px;color:#6E695E}
-#lbTop{display:flex;flex-direction:column;gap:8px}
-.lbBoard.dim{font-size:14px}
-.lbPl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.lbP{display:flex;align-items:center;gap:4px;border:2.5px solid #1B1A17;border-radius:14px;padding:2px 6px;background:#FFE3D6}.lbP.me{background:#DCEBFA;justify-content:flex-end;text-align:right}
-.lbP canvas{width:58px;height:58px;flex:none}
-.lbP .t{display:flex;flex-direction:column;line-height:1.2;min-width:0}.lbP .t b{font-size:15px;white-space:nowrap}.lbP .t span{font-size:13px;color:#6E695E;font-weight:700}
-.lbEq{position:relative;display:flex;align-items:center;justify-content:space-between;height:30px;border:2.5px solid #1B1A17;border-radius:999px;background:#7FB7E8;overflow:hidden;font-weight:800;font-size:15px;padding:0 10px}
-.lbEq i{position:absolute;left:0;top:0;bottom:0;background:#F4A27A}.lbEq span,.lbEq em{position:relative}.lbEq em{font-style:normal;font-size:13px;color:#1B1A17aa}
-.lbSay{background:#FFF6DA;border:2px dashed #1B1A1755;border-radius:12px;padding:8px 10px;font-size:15px;line-height:1.4}
-.lbTypes{display:flex;flex-direction:column;gap:5px}
-.lbTy{display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:6px;font-size:14px}
-.lbTy b{text-align:center;font-size:13px;line-height:1.15}
-.lbTy span{display:flex;align-items:center;gap:4px;height:20px}.lbTy .l{justify-content:flex-end}
-.lbTy i{display:block;height:16px;border:2px solid #1B1A17;border-radius:5px;min-width:3px;max-width:calc(100% - 38px)}.lbTy .l i{background:#F4A27A}.lbTy .r i{background:#7FB7E8}
-.lbTy em{font-style:normal;font-weight:800;font-size:13px;width:34px}.lbTy .l em{text-align:right}
-.lbLeg{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:#6E695E;align-items:center}.lbLeg span{display:inline-flex;align-items:center;gap:3px;color:#1B1A17;font-weight:700}.lbLeg span::before{content:'';width:12px;height:12px;border-radius:3px;border:1.5px solid #1B1A17;background:var(--c)}
-.lbG div.mk{outline:3px solid #1B1A17;outline-offset:-2px;z-index:1}.lbG div.mk b{display:flex!important}
-.lbActs .act.go{animation:lbPulse 1.2s ease-in-out infinite}@keyframes lbPulse{50%{transform:scale(1.05)}}
 #gymTabs{display:flex;gap:6px;position:absolute;top:124px;left:22px;right:22px;z-index:1}
 #lobby #tables{top:180px}#gymTabs button{flex:1;padding:9px;border:2.5px solid #1B1A17;border-radius:999px;background:#FFFDF8;font:800 17px 'Space Grotesk',system-ui;color:#1B1A17}#gymTabs button{background:#FFFDF8cc}#gymTabs button.on{background:#FFE08A;box-shadow:0 3px 0 #1B1A17}
 /* Academy stepping stones */
@@ -460,23 +425,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 #barCard #rpQ,#barCard #rpBar,#rpEnd{margin-top:auto}
 /* Range Lab v3 (user 12-21 "too cluttered"): spot line, move line + flop, one big grid with tabs, one sentence, moves */
 #lab{gap:10px}
-.lbLine{justify-content:flex-start;gap:2px}.lbLine #lbBack{width:34px;height:30px;margin-right:6px;border:2.5px solid #1B1A17;border-radius:9px;background:#FFFDF8;font-weight:800;font-size:13px}.lbLine #lbBack:disabled{opacity:.35}
-.lbFlop{display:inline-flex;align-items:center;gap:3px;border:0;background:none;padding:0}.lbFlop .lbC{width:28px;height:36px;font-size:14px;border-width:2px}.lbFlop u{text-decoration:none;font-weight:800;font-size:16px;margin-left:2px;color:#6E695E}
-.lbTabs{display:grid;grid-template-columns:1fr 1fr;border:2.5px solid #1B1A17;border-radius:14px;overflow:hidden}
-.lbTabs button{border:0;padding:6px 4px;background:#FFFDF8;font:800 16px 'Space Grotesk',system-ui;color:#6E695E;display:flex;flex-direction:column;align-items:center;line-height:1.15}
-.lbTabs button small{font-size:13px;font-weight:700}.lbTabs button.on{background:#FFE3D6;color:#1B1A17}.lbTabs button.me.on{background:#DCEBFA}
-.lbTabs button+button{border-left:2.5px solid #1B1A17}
-.lbOne .lbG b{font-size:10px}
-.lbSay{border:0;background:none;padding:0 2px;font-size:16px;text-align:center;color:#3A372F}
-#lab .lbActs{margin-top:0;position:static}
-.lbActs .act small{font-size:13px}
-.lbSheet{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFF6DA}
-.lbSheet>b{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}
-.lbChips{display:flex;gap:6px}.lbChips button{flex:1;padding:6px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 15px 'Space Grotesk',system-ui;color:#1B1A17;display:flex;flex-direction:column;align-items:center}
-.lbChips button small{font-size:12px;font-weight:600;color:#6E695E}.lbChips button.on{background:#1B1A17;color:#FFE08A}.lbChips button.on small{color:#E6E1D6}
 /* Range Lab on the dark v2 lab room (only when the room is shown): light text, the grid and cards stay as they are */
 #place:has(.labBg){background:#101A2C}#place:has(.labBg) #plTitle{color:#FFE08A}
-#place:has(.labBg) :is(.lbSay,.fqSub,.lbLine){color:#EDE8DC}
+#place:has(.labBg) .fqSub{color:#EDE8DC}
 /* street buildings that are not open yet */
 .soonPop{position:absolute;inset:0;z-index:80;background:rgba(27,26,23,.55);display:grid;place-items:center;padding:30px;animation:fadeIn .2s}
 .soonPop>div{background:#FFFDF8;border:4px solid #1B1A17;border-radius:24px;box-shadow:6px 6px 0 #1B1A17;padding:22px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;animation:up .25s ease-out}
@@ -536,3 +487,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 #mWall .mFr .mDuel .mc{min-width:32px;height:44px;font-size:18px}.mDuel.z .mc{min-width:30px;height:40px}.mDuel.z strong{font-size:40px!important}
 .mDuel+.mBoard{margin:10px auto 0}.mBig .mDuel+.mBoard{margin:10px auto 6px}.mMini span,.mRow span{text-transform:none}
 .sa u{background:#FF5A36!important}.sb u{background:#3F7FD9!important}.sa span{color:#D9472A}.sb span{color:#3F7FD9}
+@keyframes lbPulse{50%{transform:scale(1.05)}}
+/* Range Lab (12-23): felt with the two fruits, two range cards side by side, one question per step */
+#lab{gap:8px;padding-bottom:20px}
+#lbTop{display:flex;justify-content:center}
+.rlSpot{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 5px;border:2.5px solid #1B1A17;border-radius:999px;background:#FFE08A;font:800 14px 'Space Grotesk',system-ui;box-shadow:2px 2px 0 #1B1A17;color:#1B1A17}
+.rlSpot .rlMax{background:#1B1A17;color:#FFE08A;border-radius:999px;padding:3px 9px}.rlSpot em{font-style:normal;font-size:12px;color:#6E5A1E;padding-right:6px}
+.rlFelt{position:relative;display:flex;align-items:center;justify-content:space-between;height:118px;margin:4px 0 0;padding:0 10px;border-radius:70px;background:radial-gradient(ellipse at 50% 40%,#3E9A62 0,#2E7D4F 60%,#256A42 100%);border:4px solid #1B1A17;box-shadow:inset 0 0 0 5px #8A5A2B,inset 0 0 0 7px #1B1A17,0 6px 0 rgba(0,0,0,.35)}
+.rlSeat{position:relative;display:flex;flex-direction:column;align-items:center;width:86px}.rlSeat canvas{width:92px;height:92px;margin:-34px 0 -10px}
+.rlSeat span{font-weight:800;font-size:12px;padding:2px 8px;border:2px solid #1B1A17;border-radius:999px;background:#FFFDF8;white-space:nowrap;z-index:1}.rlSeat.me span{background:#FFC08A}.rlSeat.opp span{background:#FF9C9C}
+.rlBub{position:absolute;top:-30px;font-style:normal;font-weight:800;font-size:12px;padding:3px 8px;border:2px solid #1B1A17;border-radius:10px;background:#FFFDF8;box-shadow:2px 2px 0 #1B1A17;animation:gtIn .3s ease-out}.rlSeat.opp .rlBub{left:62px}.rlSeat.me .rlBub{right:62px}
+.rlBoard{display:flex;gap:4px}.rlBoard .bcard{width:38px;height:52px}.rlBoard .bcard b{font-size:18px}.rlBoard .bcard i{font-size:15px}
+.bcard.back{background:repeating-linear-gradient(45deg,#C0392B 0 4px,#A93226 4px 8px);animation:none}
+.rlSteps{display:flex;gap:5px;justify-content:center}.rlSteps i{width:26px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.rlSteps i.on{background:#FFE08A}.rlSteps i.now{background:#FFE08A;opacity:.5}
+.rlSay{text-align:center;font-weight:700;font-size:15px;line-height:1.25;color:#EDE8DC;min-height:19px}
+.rlTwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rlCard{display:flex;flex-direction:column;gap:5px;padding:7px 6px 7px;border:2.5px solid #1B1A17;border-radius:14px;background:#FFFDF8;box-shadow:3px 3px 0 #1B1A17;text-align:left;font-family:'Space Grotesk',system-ui;color:#1B1A17}
+.rlHd b{display:block;font-size:12.5px;line-height:1.15;min-height:29px}.rlCard.opp .rlHd b{color:#C8322A}.rlCard.me .rlHd b{color:#B5651D}
+.rlHd small{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#6E695E}.rlHd em{font-style:normal;font-size:13px;color:#1B1A17}
+.rlG{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;background:#1B1A17;border:2px solid #1B1A17;border-radius:4px;overflow:hidden}
+.rlG div{aspect-ratio:1;position:relative;background:#FFFDF8}.rlG div::before{content:'';position:absolute;inset:0;background:var(--bg);opacity:var(--o);transition:opacity .45s}
+.rlG div.mk{outline:2.5px solid #1B1A17;outline-offset:-2px;z-index:1}.rlG div.mk::after{content:'';position:absolute;inset:1px;border:1.5px solid #FFFDF8}
+.rlG.rlBig div{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.rlG.rlBig b,.rlG.rlBig small{position:relative;font-weight:800}.rlG.rlBig b{font-size:9.5px}.rlG.rlBig small{font-size:8.5px;font-weight:700;opacity:.8}
+.rlTwo.ask .rlG div::before{opacity:calc(var(--o) * .55)}
+.rlBars{display:flex;flex-direction:column;gap:3px}.rlBars div{display:grid;grid-template-columns:1fr auto;column-gap:4px;font-size:11px;font-weight:700;align-items:center}
+.rlBars span{display:flex;align-items:center;gap:4px;white-space:nowrap}.rlBars span:before{content:'';width:9px;height:9px;border-radius:2px;border:1.5px solid #1B1A17;background:var(--k)}
+.rlBars u{grid-column:1/3;position:relative;height:7px;border-radius:4px;background:#EDE7DA;overflow:hidden}.rlBars u i,.rlBars u s{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.rlBars u i{background:var(--k);transition:width .5s}.rlBars u s{background:#B9B2A3;opacity:.6}
+.rlBars.pre p{margin:2px 0 0;font-size:11px;font-weight:600;color:#6E695E;line-height:1.25}
+.rlQ{display:flex;flex-direction:column;gap:8px;background:#FFFDF8;border:2.5px solid #1B1A17;border-radius:16px;padding:10px;box-shadow:3px 3px 0 #1B1A17}
+.rlQ p{margin:0;text-align:center;font-weight:800;font-size:16px;line-height:1.2}.rlQ .act{height:46px;font-size:15px;line-height:1.1;padding:0 4px;background:#FFFDF8}.rlQ .act.ans{background:#C9E8C9}
+.rlHint{text-align:center;font-size:12px;font-weight:600;color:#6E695E}.rlWhy{font-size:13.5px;line-height:1.3}.rlWhy b{color:#1E8C4E}.rlQ .pill{flex:none;height:46px}
+#rlZoom{position:fixed;inset:0;z-index:60;background:rgba(14,12,16,.6);display:flex;align-items:flex-end;justify-content:center}#rlZoom .sheetBox{max-width:420px;gap:9px}
+.rlZh{display:flex;justify-content:space-between;align-items:center}.rlZh b{font-size:18px}.rlZh .icon{width:36px;height:36px}
+.rlZs{margin:0;font-size:13px;color:#6E695E;line-height:1.3}.rlLeg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;font-weight:700}.rlLeg span{display:flex;align-items:center;gap:4px}.rlLeg span:before{content:'';width:11px;height:11px;border-radius:3px;border:1.5px solid #1B1A17;background:var(--k)}
+.rlLab{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#6E695E}.rlChips{display:flex;gap:6px}.rlChips button{flex:1;padding:8px 4px;border:2.5px solid #1B1A17;border-radius:12px;background:#FFFDF8;font:800 14px 'Space Grotesk',system-ui}.rlChips button.on{background:#1B1A17;color:#FFE08A}
+.rlG{grid-template-columns:repeat(13,minmax(0,1fr));width:100%}.rlG div{min-width:0;overflow:hidden}.rlG.rlBig b{font-size:10px}
+.rlHd b{min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.rlCard{gap:4px;padding:6px 6px}
+.rlFelt{height:108px}.rlSeat canvas{width:86px;height:86px;margin:-30px 0 -10px}
+.rlBars.pre{display:none}.rlQ{gap:6px;padding:9px}.rlQ p{font-size:15px}.rlQ .act{height:42px}.rlQ .pill{height:42px}.rlWhy{font-size:13px}
+.rlWhy b.no{color:#D3122F}
