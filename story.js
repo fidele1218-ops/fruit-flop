@@ -100,8 +100,8 @@
     if (st.moves) {
       body.innerHTML = `<div class="tMoves">${[['Fold', '#E6E1D6', 'Throw the cards away. Lose nothing more.'], ['Call', '#BFD7FF', 'Pay the same as the last bet.'], ['Raise', '#FFC9B8', 'Bet more. Others must pay more to stay.']].map(([n, c, t]) => `<div><span class="act" style="background:${c}">${n}</span><p>${t}</p></div>`).join('')}</div>`; return;
     }
-    if (st.pot || st.vs || st.rg || st.choice) {
-      const v = st.pot ? potHTML(st.pot[0], st.pot[1], st.show && !st.choice) : st.vs ? eqvHTML(...st.vs) : st.rg ? rgHTML(st) : st.rows ? rowsHTML(st.rows) : '';
+    if (st.pot || st.vs || st.rg || st.choice || st.gfx) {
+      const v = st.gfx ? GFX[st.gfx]() : st.pot ? potHTML(st.pot[0], st.pot[1], st.show && !st.choice) : st.vs ? eqvHTML(...st.vs) : st.rg ? rgHTML(st) : st.rows ? rowsHTML(st.rows) : '';
       body.innerHTML = v + (st.choice ? `<div class="tActs ch${st.opts.some(o => o.length > 12) ? ' col' : ''}">${st.opts.map((o, k) => `<button class="act" data-k="${k}">${o}</button>`).join('')}</div>` : '') + '<div id="tutRes" class="hidden"></div>';
       if (st.choice) $$('#tutBody .act').forEach(b => b.onclick = () => choose(st, +b.dataset.k));
       return;
@@ -129,6 +129,23 @@
     }
   }
   // ---------- Kuhn poker (J, Q, K): you act second, the teacher plays the first player's solution (bets J 1/6, K 1/2; calls with Q 1/2) ----------
+  // Game Theory pictures (user 12-23): payoff tables, a number line, goal sides, a coin split, the J-Q-K strategy. Pure HTML/CSS.
+  // A payoff cell is [you, them]; for years in prison lower is better (yr), otherwise higher is better.
+  const payoff = (rows, cols, cells, opt = {}) => `<div class="gtM${opt.yr ? ' yr' : ''}"><i></i>${cols.map(c => `<b class="cH">Them: ${c}</b>`).join('')}${rows.map((r, i) =>
+    `<b class="rH">You: ${r}</b>${cols.map((c, j) => { const [a, b] = cells[i][j], k = i * 2 + j; return `<div class="${(opt.hi || []).includes(k) ? 'hi' : ''}${(opt.good || []).includes(k) ? ' good' : ''}"><span>${a}</span><em>${b}</em></div>`; }).join('')}`).join('')}</div>
+    <div class="gtKey"><span><u class="me"></u>you</span><span><u></u>them</span>${opt.yr ? '<span>years in prison: fewer is better</span>' : ''}</div>`;
+  const GFX = {
+    pd: () => payoff(['Silent', 'Betray'], ['Silent', 'Betray'], [[[1, 1], [10, 0]], [[0, 10], [5, 5]]], { yr: 1 }),
+    pdNash: () => payoff(['Silent', 'Betray'], ['Silent', 'Betray'], [[[1, 1], [10, 0]], [[0, 10], [5, 5]]], { yr: 1, hi: [3], good: [0] }) + '<div class="gtNote"><b class="hi">Equilibrium</b> both betray · <b class="good">Best together</b> both silent</div>',
+    tft: () => `<div class="gtTft">${[['C', 'C'], ['C', 'D'], ['D', 'C'], ['C', 'C']].map(([a, b], i) => `<div><small>${i + 1}</small><b class="${a}">${a === 'C' ? '🤝' : '⚔️'}</b><b class="${b}">${b === 'C' ? '🤝' : '⚔️'}</b></div>`).join('')}</div><div class="gtNote">Top: Tit for Tat · Bottom: the other player. It copies their last move.</div>`,
+    g23: (marks = [[50, 'random'], [33, 'step 1'], [22, 'step 2'], [15, 'step 3'], [0, 'the end']]) => `<div class="gtSteps">${marks.map(([v, t], i) => `${i ? '<em>→</em>' : ''}<div class="${v === 0 ? 'eq' : ''}" style="--d:${i * .25}s"><b>${v}</b><small>${t}</small></div>`).join('')}</div>`,
+    g23real: () => GFX.g23([[36, 'Nagel 1995 average'], [33, 'Danish 2005 average'], [22, 'the winner'], [0, 'theory']]),
+    pk: () => `<div class="gtGoal"><div class="net"><div class="side"><b>Natural side</b><strong>82.7%</strong><i style="height:82.7%"></i></div><div class="side"><b>Other side</b><strong>81%</strong><i style="height:81%"></i></div></div><div class="gtNote">Scored, about 1,400 pro penalties: the same on both sides</div></div>`,
+    chicken: () => payoff(['Swerve', 'Drive on'], ['Swerve', 'Drive on'], [[[0, 0], [-1, '+1']], [['+1', -1], ['💥', '💥']]], { hi: [1, 2] }) + '<div class="gtNote"><b class="hi">Two equilibria</b>: one swerves, the other wins</div>',
+    ult: () => `<div class="gtSplit">${[[50, 'Common offer', 'accepted'], [40, 'Common offer', 'accepted'], [20, 'Low offer', 'often refused'], [1, 'Theory', 'accept? yes']].map(([o, t, r]) => `<div><small>${t}</small><div class="bar"><i style="width:${100 - o}%">${100 - o}</i><u style="width:${o}%">${o}</u></div><em class="${/refused/.test(r) ? 'no' : ''}">${r}</em></div>`).join('')}</div><div class="gtKey"><span><u class="me"></u>you keep</span><span><u></u>you offer</span></div>`,
+    kuhnRules: () => `<div class="tCards gtKQ">${['J', 'Q', 'K'].map(c => `<div class="tCard"><b>${c}</b><i>${{ J: '♣', Q: '♥', K: '♠' }[c]}</i></div>`).join('')}</div><div class="gtNote">One card each · 1 chip ante · bet or check 1 chip · high card wins</div>`,
+    kuhn: () => `<div class="gtKuhn">${[['J', '♣', 'Checked to: bet 1 in 3', 'Facing a bet: fold'], ['Q', '♥', 'Checked to: check', 'Facing a bet: call 1 in 3'], ['K', '♠', 'Checked to: always bet', 'Facing a bet: always call']].map(([c, su, a, b]) => `<div><div class="tCard${su === '♥' ? ' red' : ''}"><b>${c}</b><i>${su}</i></div><p>${a}</p><p>${b}</p></div>`).join('')}</div><div class="gtNote">The second player's solution</div>`,
+  };
   function paintKuhn(st) {
     const k = st.k || (st.k = { n: 0, chips: 0, jb: [0, 0], qc: [0, 0] }), body = $('#tutBody');
     const kc = (c, up = 1) => up ? card(c + { J: '♠', Q: '♥', K: '♦' }[c]) : '<div class="tCard back"><b>?</b><i></i></div>';
@@ -347,41 +364,41 @@
       steps: () => [{ say: 'From about 25bb down, late seats start to shove instead of raise.' }, { say: 'Someone opens? A re-shove wins their open plus the blinds and ante, no flop needed. Too good to fold, too weak to call: shove.' }, R('BTN', FT('BTN'), 15, 'tourney', 'BTN plays 15bb')] },
     // Game Theory (user 12-22): famous problems, each tied back to poker. Numbers: Nagel 1995, Politiken 2005, Palacios-Huerta 2003, Kuhn 1950 (docs: Wikipedia pages of each game)
     { id: 'gt_pd', tab: 8, name: "Prisoner's dilemma", sub: 'Why the best move for you can be worse for both', steps: () => [
-      { say: 'Two suspects, questioned in separate rooms. Both stay silent: 1 year each. Both betray: 5 years each. One betrays, the other stays silent: the traitor walks free, the silent one gets 10.' },
-      { choice: 'The other one stays silent. What is better for you?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 0 years instead of 1.' },
-      { choice: 'The other one betrays. What is better for you now?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 5 years instead of 10. Whatever they do, betraying is better for you.' },
-      { say: 'So both betray and both get 5 years, though silence would give both 1. That is a Nash equilibrium: nobody gains by changing alone, even when everybody could do better together.' },
-      { say: 'When the game repeats, things change. In Robert Axelrod\'s computer tournaments around 1980, the winner was Tit for Tat: be nice first, then copy what the other did last time.' },
+      { gfx: 'pd', say: 'Two suspects, questioned in separate rooms. Both stay silent: 1 year each. Both betray: 5 years each. One betrays, the other stays silent: the traitor walks free, the silent one gets 10.' },
+      { gfx: 'pd', choice: 'The other one stays silent. What is better for you?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 0 years instead of 1.' },
+      { gfx: 'pd', choice: 'The other one betrays. What is better for you now?', opts: ['Stay silent', 'Betray'], ans: 1, why: 'Betray: 5 years instead of 10. Whatever they do, betraying is better for you.' },
+      { gfx: 'pdNash', say: 'So both betray and both get 5 years, though silence would give both 1. That is a Nash equilibrium: nobody gains by changing alone, even when everybody could do better together.' },
+      { gfx: 'tft', say: 'When the game repeats, things change. In Robert Axelrod\'s computer tournaments around 1980, the winner was Tit for Tat: be nice first, then copy what the other did last time.' },
       { say: 'Poker link: a solver plays the equilibrium. It never trusts you to be nice, and it cannot be exploited by any change you make alone.' }] },
     { id: 'gt_23', tab: 8, name: 'Guess 2/3 of the average', sub: 'How many steps ahead do people think?', steps: () => [
-      { say: 'Everyone picks a number from 0 to 100. The winner is closest to two thirds of the average.' },
+      { gfx: 'g23', say: 'Everyone picks a number from 0 to 100. The winner is closest to two thirds of the average.' },
       { choice: 'If everyone picked at random, the average would be about 50. What would you pick?', opts: ['50', '33', '22', '0'], ans: 1, why: 'Two thirds of 50 is about 33. But others can think that too...' },
       { choice: 'If everyone thinks one step and picks 33, what wins?', opts: ['33', '22', '11', '0'], ans: 1, why: 'Two thirds of 33 is 22. Each step lowers the number again.' },
       { choice: 'Fully rational players keep going. Where does it end?', opts: ['22', '10', '1', '0'], ans: 3, why: 'Only 0 survives every step. Two thirds of 0 is 0: the equilibrium.' },
-      { say: 'Real people stop early. In Rosemarie Nagel\'s 1995 experiments the first guesses averaged around 36. In a 2005 Danish newspaper contest with 19,196 players the average was 33, so about 22 won. Zero lost.' },
+      { gfx: 'g23real', say: 'Real people stop early. In Rosemarie Nagel\'s 1995 experiments the first guesses averaged around 36. In a 2005 Danish newspaper contest with 19,196 players the average was 33, so about 22 won. Zero lost.' },
       { say: 'Poker link: the equilibrium is the safe answer, but the winning answer depends on how many steps your opponents really think. Against real players, play one step ahead of them, not ten.' }] },
     { id: 'gt_pk', tab: 8, name: 'Penalty kicks', sub: 'Mixing so the keeper cannot guess', steps: () => [
       { say: 'A penalty: the kicker picks a side, the keeper dives at the same moment. Always the same side? The keeper learns it.' },
       { choice: 'When is a kicker\'s mix of sides perfect?', opts: ['Always the stronger side', 'Half and half', 'When both sides score equally often'], ans: 2, why: 'If one side scored more, the keeper would dive there more. Balanced = both sides pay the same.' },
-      { say: 'Ignacio Palacios-Huerta studied about 1,400 professional penalties (2003). Kicks to the natural side scored about 82.7%, to the other side about 81%: statistically the same. The pros mix like the theory says.' },
+      { gfx: 'pk', say: 'Ignacio Palacios-Huerta studied about 1,400 professional penalties (2003). Kicks to the natural side scored about 82.7%, to the other side about 81%: statistically the same. The pros mix like the theory says.' },
       { say: 'Poker link: a bluff and a value bet from the same spot should earn the same. If your bluffs never work, opponents learned your side. Mix, and make each choice pay the same.' }] },
     { id: 'gt_chicken', tab: 8, name: 'The game of chicken', sub: 'Who blinks first?', steps: () => [
-      { say: 'Two drivers race at each other. Swerve and you are the chicken. Nobody swerves and both crash. One swerves: the other wins.' },
-      { choice: 'You KNOW the other driver will never swerve. Your best move?', opts: ['Drive on', 'Swerve'], ans: 1, why: 'A crash is the worst result. Against a sure non-swerver, swerving is best.' },
+      { gfx: 'chicken', say: 'Two drivers race at each other. Swerve and you are the chicken. Nobody swerves and both crash. One swerves: the other wins.' },
+      { gfx: 'chicken', choice: 'You KNOW the other driver will never swerve. Your best move?', opts: ['Drive on', 'Swerve'], ans: 1, why: 'A crash is the worst result. Against a sure non-swerver, swerving is best.' },
       { say: 'So the one who commits first wins: throw the steering wheel out of the window, and the other must swerve.' },
       { say: 'Poker link: the tournament bubble. Two big stacks both lose a lot by clashing. The one who shoves first puts the other in the chicken seat: call and risk busting, or fold.' },
       { choice: 'Bubble, you and another big stack. Who is under more pressure?', opts: ['The one who shoves first', 'The one who must call'], ans: 1, why: 'Calling risks the whole stack near the money. Shoving first hands that risk to the other player.' }] },
     { id: 'gt_ult', tab: 8, name: 'The ultimatum game', sub: 'Fair, or rational?', steps: () => [
-      { say: 'You get 100 coins and offer some to another player. If they accept, you both keep the split. If they refuse, nobody gets anything.' },
+      { gfx: 'ult', say: 'You get 100 coins and offer some to another player. If they accept, you both keep the split. If they refuse, nobody gets anything.' },
       { choice: 'A purely money-minded responder is offered 1 coin. Accept?', opts: ['Accept', 'Refuse'], ans: 0, why: '1 coin beats 0 coins. In theory any offer above 0 is accepted.' },
-      { say: 'Real people are different. In experiments since Güth (1982), most offers are 40 to 50%, and low offers are often refused, even at a cost.' },
+      { gfx: 'ult', say: 'Real people are different. In experiments since Güth (1982), most offers are 40 to 50%, and low offers are often refused, even at a cost.' },
       { say: 'Poker link: theory tells you what an unexploitable player does. Real players also play with feelings: tilt, pride, revenge calls. Equilibrium first, then notice how real people leave it.' }] },
     { id: 'gt_kuhn', tab: 8, name: 'J-Q-K poker', sub: 'Three cards, and why even the jack must bluff', steps: () => [
-      { say: 'Kuhn poker (1950): a deck of only J, Q and K. Two players put in 1 chip each and get one card. High card wins.' },
-      { say: 'The first player checks or bets 1 chip. After a check, the second player can check or bet. Facing a bet: call or fold.' },
+      { gfx: 'kuhnRules', say: 'Kuhn poker (1950): a deck of only J, Q and K. Two players put in 1 chip each and get one card. High card wins.' },
+      { gfx: 'kuhnRules', say: 'The first player checks or bets 1 chip. After a check, the second player can check or bet. Facing a bet: call or fold.' },
       { choice: 'You are second and hold the K. They bet. Call or fold?', opts: ['Call', 'Fold'], ans: 0, why: 'The K always wins at showdown. Always call, always bet when checked to.' },
       { choice: 'You hold the J and they check. If you NEVER bet the J, what happens?', opts: ['Nothing changes', 'Your bets only mean K: they fold everything but a K'], ans: 1, why: 'Then your bets are never called by worse. You need some J bets so your K still gets paid.' },
-      { say: 'The solution: second player, after a check, bets the J 1 time in 3 and checks the Q. Facing a bet, calls the Q 1 time in 3. The first player loses 1/18 of a chip per hand even playing perfectly.' },
+      { gfx: 'kuhn', say: 'The solution: second player, after a check, bets the J 1 time in 3 and checks the Q. Facing a bet, calls the Q 1 time in 3. The first player loses 1/18 of a chip per hand even playing perfectly.' },
       { kuhn: 8, say: 'Your turn: 8 hands against me. I play the solution. Mix like it does.' }] },
     // Player Types (user 12-22): coming soon
     { id: 'pt_station', tab: 9, soon: true, name: 'The calling station', sub: 'Calls too much: value bet, never bluff' },
@@ -748,18 +765,26 @@
           $('#mTabs').innerHTML = ['All', ...M.tabs].map(t => `<button class="${t === tab ? 'on' : ''}">${t}</button>`).join('');
           $$('#mTabs button').forEach((b, k) => b.onclick = () => { sfx('tap'); tab = b.textContent; wall(); fire(cuR, ['lean', 'lookL', 'tilt', 'nod'][k % 4]); });
           const fs = M.frames.filter(f => tab === 'All' || f.tab === tab);
-          $('#mWall').innerHTML = fs.map((f, i) => `<div class="mFr" data-i="${M.frames.indexOf(f)}"><div class="mL"><b>${f.q}</b><div class="mHand">${f.a.map(mc).join('')}${f.b.length ? '<em>vs</em>' + f.b.map(mc).join('') : ''}</div>${f.board.length ? `<div class="mHand mBoard">${f.board.map(mc).join('')}</div>` : ''}</div><strong class="mQ">${f.big}%</strong></div>`).join('');
-          $$('#mWall .mFr').forEach(d => d.onclick = () => zoom(M.frames[+d.dataset.i]));
+          $('#mWall').innerHTML = fs.map((f, i) => `<div class="mFr" data-i="${M.frames.indexOf(f)}"><div class="mL"><b>${f.q}</b><div class="mHand">${f.a.map(mc).join('')}${f.b.length ? '<em>vs</em>' + f.b.map(mc).join('') : ''}</div>${f.board.length ? `<div class="mHand mBoard">${f.board.map(mc).join('')}</div>` : ''}</div><strong class="mQ">${f.big}%</strong>${mini(f)}<small class="mTap">Tap to look closer</small></div>`).join('');
+          $$('#mWall .mFr').forEach(d => d.onclick = () => zoom(M.frames[+d.dataset.i], d));
           $('#mWall').scrollLeft = 0; nav();
         };
         // one frame at a time: swipe, or the arrows; the counter says where you are on the wall
         const at = () => { const w = $('#mWall'), f = w.querySelector('.mFr'); return f ? Math.round(w.scrollLeft / (f.offsetWidth + 28)) : 0; };
         const nav = () => { const n = $$('#mWall .mFr').length, i = Math.min(at(), n - 1); $('#mNav span').textContent = `${i + 1} / ${n}`; $('#mPrev').disabled = i <= 0; $('#mNext').disabled = i >= n - 1; };
         const step = d => { const f = $('#mWall .mFr'); if (f) { sfx('tap'); $('#mWall').scrollBy({ left: d * (f.offsetWidth + 28), behavior: 'smooth' }); } };
-        const zoom = f => {
+        // the wall piece: up to three of the frame's numbers as small bars under the big one (user 12-23: the frames looked empty)
+        const mini = f => `<div class="mMini">${f.rows.slice(0, 3).map(r => `<div><span>${r[0]}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}</div>`;
+        const zoom = (f, from) => {
           sfx('pop'); fire(cuR, f.big >= 70 ? 'wow' : f.big <= 35 ? 'nervous' : ['nod', 'smug', 'lookL'][f.q.length % 3]);
           $('#mZoom').innerHTML = `<div class="mStage"><canvas></canvas><div class="mBig"><b>${f.q}</b>${hand(f)}<strong>${f.big}%</strong>${f.rows.map(r => `<div class="mRow"><span>${r[0]}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}<p>${f.tip}</p></div></div>`;
-          $('#mZoom').classList.remove('hidden');                       // gold frame (Rive N_Frame_L) drops in, swings and settles; the piece fades in on its mat
+          $('#mZoom').classList.remove('hidden');
+          // the piece comes off the wall: it grows out of the frame you tapped to the middle of the screen (user 12-23: no feeling of it coming out)
+          const stg = $('#mZoom .mStage');
+          if (from && stg) { const a = from.getBoundingClientRect(), b = stg.getBoundingClientRect(), k = stg.offsetWidth / b.width;
+            stg.style.transition = 'none'; stg.style.transform = `translate(${(a.left + a.width / 2 - b.left - b.width / 2) * k}px,${(a.top + a.height / 2 - b.top - b.height / 2) * k}px) scale(${a.width / b.width})`;
+            $('#mZoom').classList.add('fly'); void stg.offsetWidth;
+            stg.style.transition = 'transform .5s cubic-bezier(.2,1.25,.4,1)'; stg.style.transform = ''; setTimeout(() => $('#mZoom') && $('#mZoom').classList.remove('fly'), 520); }   // gold frame (Rive N_Frame_L) drops in, swings and settles; the piece fades in on its mat
           let fr = null; makeRive($('#mZoom canvas'), 'N_Frame_L', 'State Machine 1', true).then(r => { if (r && $('#mZoom canvas')) { fr = r; $('#mZoom .mStage').classList.add('rv'); } else if (r) r.cleanup(); });
           $('#mZoom').onclick = () => { sfx('back'); fire(cuR, 'bow'); if (fr) fr.cleanup(); $('#mZoom').innerHTML = ''; $('#mZoom').classList.add('hidden'); };
         };
