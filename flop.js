@@ -88,8 +88,10 @@
       const n = node(raw), [b, fl, tc] = path, tl = dir === 'river' ? path[3] : null, rc = dir === 'river' ? path[4] : null;
       const fbet = betOf(fl), tbet = tl ? betOf(tl) : 0, pot = +(fsp.pot + 2 * fbet + 2 * tbet).toFixed(1), stack = +(fsp.stack - fbet - tbet).toFixed(1);
       const bet = /^(Bet|All-in) /.test(nk) ? +nk.split(' ')[1] : 0, hero = nk === 'root' ? fsp.oop : fsp.ip, nodePot = pot + bet;
-      // unconverged hands are never dealt (same rule as tools/app/flop_x.py): two actions each >= 20% whose EVs differ by > 10% of the pot
-      const ok = Object.keys(n.h).filter(c => { const f = n.h[c], ev = n.e[c], big = f.map((x, i) => x >= 20 ? i : -1).filter(i => i >= 0); return !(big.length > 1 && Math.max(...big.map(i => ev[i])) - Math.min(...big.map(i => ev[i])) > 0.1 * nodePot); });
+      // unconverged hands are never dealt (same rule as tools/app/flop_x.py): two actions each >= 20% whose EVs differ by > 10% of the pot,
+      // or the most-played action is > 10% of the pot worse than the best one (12-24 EV review: the EV bars would contradict the answer)
+      const ok = Object.keys(n.h).filter(c => { const f = n.h[c], ev = n.e[c], big = f.map((x, i) => x >= 20 ? i : -1).filter(i => i >= 0), top = f.indexOf(Math.max(...f));
+        return !(big.length > 1 && Math.max(...big.map(i => ev[i])) - Math.min(...big.map(i => ev[i])) > 0.1 * nodePot) && Math.max(...ev) - ev[top] <= 0.1 * nodePot; });
       if (!ok.length) continue;
       const board = b + tc + (rc || ''), hcl = pickW(ok.map(c => [c, hard(n.h[c])])), hand = deal(hcl, board); if (!hand) continue;
       const sp = { spot: name, kind: fsp.kind, opener: fsp.opener, oop: fsp.oop, ip: fsp.ip, pot, stack };
