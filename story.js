@@ -758,6 +758,11 @@
       const cu = document.createElement('canvas'); cu.className = 'bgCv plHost'; $('#place').prepend(cu); let cuR = null; body.onscroll = () => { if (document.body.contains(cu)) cu.style.transform = `translateY(${-body.scrollTop}px)`; };   // she scrolls away with the sign
       makeRive(cu, 'F_Rosa', 'State Machine 1', true).then(r => { if (!r) return; if (!document.body.contains(cu)) return r.cleanup(); cuR = r; stand(r); openPlace.rv.push(r); setTimeout(() => fire(r, 'wave'), 400); });
       const mc = c => c ? `<i class="mc${/[hd]/.test(c[1]) ? ' r' : ''}">${c[0].replace('T', '10')}${{ s: '♠', h: '♥', d: '♦', c: '♣' }[c[1]]}</i>` : '';
+      // two-hand frames say whose number it is (user 12-23: "show that top pair is the one with 55.4%")
+      const names = f => f.q.includes(' vs ') ? f.q.split(' vs ').map(t => t[0].toUpperCase() + t.slice(1)) : [f.a, f.b].map(h => h.map(c => c[0]).join(''));
+      const rowName = (f, r) => !f.b.length ? r : [r === 'Win' ? names(f)[0] + ' wins' : r === 'Lose' ? names(f)[1] + ' wins' : r];
+      const duel = (f, cls) => { const [na, nb] = names(f), eb = Math.round((100 - f.big) * 10) / 10;
+        return `<div class="mDuel ${cls}"><div class="mA"><small>${na}</small><div class="mHand">${f.a.map(mc).join('')}</div><strong>${f.big}%</strong></div><em>vs</em><div class="mB"><small>${nb}</small><div class="mHand">${f.b.map(mc).join('')}</div><strong>${eb}%</strong></div></div>${f.board.length ? `<div class="mHand mBoard">${f.board.map(mc).join('')}</div>` : ''}`; };
       const hand = f => `<div class="mHand">${f.a.map(mc).join('')}${f.b.length ? '<em>vs</em>' + f.b.map(mc).join('') : ''}${f.board.length ? '<em>on</em>' + f.board.map(mc).join('') : ''}</div>`;
       loadData('museum').then(M => {
         let tab = 'All';
@@ -765,7 +770,7 @@
           $('#mTabs').innerHTML = ['All', ...M.tabs].map(t => `<button class="${t === tab ? 'on' : ''}">${t}</button>`).join('');
           $$('#mTabs button').forEach((b, k) => b.onclick = () => { sfx('tap'); tab = b.textContent; wall(); fire(cuR, ['lean', 'lookL', 'tilt', 'nod'][k % 4]); });
           const fs = M.frames.filter(f => tab === 'All' || f.tab === tab);
-          $('#mWall').innerHTML = fs.map((f, i) => `<div class="mFr" data-i="${M.frames.indexOf(f)}"><div class="mL"><b>${f.q}</b><div class="mHand">${f.a.map(mc).join('')}${f.b.length ? '<em>vs</em>' + f.b.map(mc).join('') : ''}</div>${f.board.length ? `<div class="mHand mBoard">${f.board.map(mc).join('')}</div>` : ''}</div><strong class="mQ">${f.big}%</strong>${mini(f)}<small class="mTap">Tap to look closer</small></div>`).join('');
+          $('#mWall').innerHTML = fs.map((f, i) => `<div class="mFr" data-i="${M.frames.indexOf(f)}">${f.b.length ? `<div class="mL"><b>${f.q}</b>${duel(f, 'w')}</div>` : `<div class="mL"><b>${f.q}</b><div class="mHand">${f.a.map(mc).join('')}${f.b.length ? '<em>vs</em>' + f.b.map(mc).join('') : ''}</div>${f.board.length ? `<div class="mHand mBoard">${f.board.map(mc).join('')}</div>` : ''}</div><strong class="mQ">${f.big}%</strong>`}${mini(f)}<small class="mTap">Tap to look closer</small></div>`).join('');
           $$('#mWall .mFr').forEach(d => d.onclick = () => zoom(M.frames[+d.dataset.i], d));
           $('#mWall').scrollLeft = 0; nav();
         };
@@ -774,10 +779,10 @@
         const nav = () => { const n = $$('#mWall .mFr').length, i = Math.min(at(), n - 1); $('#mNav span').textContent = `${i + 1} / ${n}`; $('#mPrev').disabled = i <= 0; $('#mNext').disabled = i >= n - 1; };
         const step = d => { const f = $('#mWall .mFr'); if (f) { sfx('tap'); $('#mWall').scrollBy({ left: d * (f.offsetWidth + 28), behavior: 'smooth' }); } };
         // the wall piece: up to three of the frame's numbers as small bars under the big one (user 12-23: the frames looked empty)
-        const mini = f => `<div class="mMini">${f.rows.slice(0, 3).map(r => `<div><span>${r[0]}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}</div>`;
+        const mini = f => `<div class="mMini">${f.rows.slice(0, 3).map(r => `<div class="${f.b.length ? { Win: 'sa', Lose: 'sb' }[r[0]] || '' : ''}"><span>${rowName(f, r[0])}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}</div>`;
         const zoom = (f, from) => {
           sfx('pop'); fire(cuR, f.big >= 70 ? 'wow' : f.big <= 35 ? 'nervous' : ['nod', 'smug', 'lookL'][f.q.length % 3]);
-          $('#mZoom').innerHTML = `<div class="mStage"><canvas></canvas><div class="mBig"><b>${f.q}</b>${hand(f)}<strong>${f.big}%</strong>${f.rows.map(r => `<div class="mRow"><span>${r[0]}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}<p>${f.tip}</p></div></div>`;
+          $('#mZoom').innerHTML = `<div class="mStage"><canvas></canvas><div class="mBig"><b>${f.q}</b>${f.b.length ? duel(f, 'z') : hand(f) + `<strong>${f.big}%</strong>`}${f.rows.map(r => `<div class="mRow ${f.b.length ? { Win: 'sa', Lose: 'sb' }[r[0]] || '' : ''}"><span>${rowName(f, r[0])}</span><i><u style="width:${Math.min(100, r[1])}%"></u></i><b>${r[1]}%</b></div>`).join('')}<p>${f.tip}</p></div></div>`;
           $('#mZoom').classList.remove('hidden');
           // the piece comes off the wall: it grows out of the frame you tapped to the middle of the screen (user 12-23: no feeling of it coming out)
           const stg = $('#mZoom .mStage');

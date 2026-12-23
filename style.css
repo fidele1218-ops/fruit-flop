@@ -527,3 +527,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gtSteps div.eq b{background:#FFE08A}.gtSteps small{font-size:10.5px;font-weight:700;color:#6E695E;text-align:center;line-height:1.15;margin-top:3px}
 #mWall .mFr{justify-content:space-evenly}#mWall .mFr .mL{flex:none}#mWall .mFr .mTap{margin-top:0}
 .gtSteps{flex-wrap:nowrap;gap:2px}.gtSteps div{width:54px}.gtSteps b{width:44px;height:44px;font-size:16px}.gtSteps em{margin-top:13px;font-size:13px}
+
+/* two-hand frames: each hand with its own name and share (12-23) */
+.mDuel{display:flex;align-items:flex-start;justify-content:center;gap:6px;margin-top:10px}.mDuel>em{font-style:normal;font-size:13px;font-weight:700;margin-top:30px;color:#8E887B}
+.mDuel>div{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0}.mDuel small{font-size:12px;font-weight:800;line-height:1.1;min-height:26px;display:flex;align-items:flex-end;text-align:center}
+.mDuel .mHand{justify-content:center;margin:0}.mDuel strong{font-size:34px!important;line-height:1!important;margin:4px 0 0!important;animation:none}
+.mDuel .mA strong{color:#FF5A36!important}.mDuel .mB strong{color:#3F7FD9!important}.mDuel .mB small{color:#3F7FD9}.mDuel .mA small{color:#D9472A}
+#mWall .mFr .mDuel .mc{min-width:32px;height:44px;font-size:18px}.mDuel.z .mc{min-width:30px;height:40px}.mDuel.z strong{font-size:40px!important}
+.mDuel+.mBoard{margin:10px auto 0}.mBig .mDuel+.mBoard{margin:10px auto 6px}.mMini span,.mRow span{text-transform:none}
+.sa u{background:#FF5A36!important}.sb u{background:#3F7FD9!important}.sa span{color:#D9472A}.sb span{color:#3F7FD9}
