@@ -1,7 +1,7 @@
 // offline cache. Install keeps only the app shell; data, audio and Rive (cast.riv or cast.js) are cached the first time they are used.
 // Serve from cache at once and refresh it in the background (stale-while-revalidate); a new V drops old caches.
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'talk.js', 'village.js', 'story.js', 'flop.js', 'lab.js', 'tower.js', 'title.js', 'entry.js', 'lib/rive.js', 'icon-192.png', 'fonts/caveat-latin-700-normal.woff2', 'fonts/space-grotesk-latin-500-normal.woff2', 'fonts/space-grotesk-latin-700-normal.woff2', 'manifest.webmanifest'];
-const V = 'bc-v310';
+const V = 'bc-v311';
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
