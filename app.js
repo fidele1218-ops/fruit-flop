@@ -34,8 +34,9 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'u' + st, row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'flop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
   { id: 'r100', row: 'River', name: 'River 100', sub: '100bb · heads-up, check, bet, call, raise', mark: 100, felt: '#BFD7FF', flop: 1, river: 1, dir: 'river', src: 'flop', st: [100] },
   { id: 'river', name: 'River 20-60', sub: '20-60bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
-  { id: 'hu', row: 'More tables', name: 'Heads-up', sub: '20-100bb · two players, every street', mark: 'HU', felt: '#E8D4F5', soon: true },   // user 12-22: coming soon
-  { id: 'max3', name: '3-max', sub: '20-100bb · three players, every street', mark: '3', felt: '#F5E0C8', soon: true },
+  // heads-up and 3-max preflop (data/hu3, 12-29): only these seats are dealt in, the rest stand empty; heads-up the button is the small blind
+  ...[100, 60, 40, 20].map((st, i) => ({ id: 'hu' + st, row: i ? undefined : 'Heads-up', name: 'Heads-up ' + st, sub: st + 'bb · two players, SB is the button', mark: st, felt: '#E8D4F5', data: 'hu', seats: ['SB', 'BB'], hu: 1, filter: s => s.st === st })),
+  ...[100, 60, 40, 20].map((st, i) => ({ id: 'm' + st, row: i ? undefined : '3-max', name: '3-max ' + st, sub: st + 'bb · button and blinds only', mark: st, felt: '#F5E0C8', data: 'm3', seats: ['BTN', 'SB', 'BB'], filter: s => s.st === st, soon: st === 20 })),   // 3-max 20bb is being re-solved (12-29)
   { id: 't100', kind: 'tourney', row: 'Preflop', name: 'Tourney 100', sub: '100bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '100', felt: '#FFF0B8', data: 't100', dead: 1 },
   { id: 'tourney', kind: 'tourney', name: 'Tourney 40', sub: '40bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '40', felt: '#FFE08A', data: 'tourney', dead: 1, filter: s => s.st === 40 },
   { id: 'tmid', kind: 'tourney', name: 'Tourney 25', sub: '20-25bb · open, limp, call, 3-bet, all-in', mark: '25', felt: '#FFD3A0', data: 'tourney', dead: 1, filter: s => s.st === 20 || s.st === 25 },
@@ -491,6 +492,7 @@ function startTable(T) {
     G.st = { streak: 0, runN: 0, runPts: 0, runLoss: 0, wrong: [], deal: 0 }; $('#curtain').classList.add('off'); newFlopHand();
   });
   Promise.all([loadData(T.data), buildSeats(), playCut(T), new Promise(r => setTimeout(r, 300))]).then(([d]) => {
+    if (T.seats) d.forEach(s => { if (!s.stk) s.stk = Object.fromEntries(T.seats.map(p => [p, s.st])); });   // seats not in the game stay empty (like ICM spots)
     G.spots = d.filter(s => s.acts.length > 1 && (!T.filter || T.filter(s)));
     G.byKey = {}; G.spots.forEach((s, i) => G.byKey[s.st + '|' + s.line.join('/')] = i);
     const sv = store.get();
@@ -587,7 +589,7 @@ function newHand() {
 // the dealer reads the situation in one line
 function dealerLine(sp) {
   const ag = sp.line.filter(x => !/:Fold$/.test(x)).map(x => { const [p, l] = x.split(':'); return `${p} ${/Call/.test(l) ? 'calls' : /All-in/.test(l) ? 'shoves' : /3-bet/.test(l) ? '3-bets' : /4-bet/.test(l) ? '4-bets' : 'opens ' + l.split(' ').pop()}`; });
-  return `${sp.note ? sp.note.split(' · ')[0] + '. ' : ''}${sp.st}bb${G.T.dead ? ' + ante' : ''}. ${ag.length ? ag.join(', ') : 'Folded to you'}. Tap your cards.`;
+  return `${sp.note ? sp.note.split(' · ')[0] + '. ' : ''}${sp.st}bb${G.T.dead ? ' + ante' : ''}. ${ag.length ? ag.join(', ') : !sp.line.length && G.T.seats && sp.hero === G.T.seats[0] ? 'You act first' : 'Folded to you'}. Tap your cards.`;
 }
 // speech bubble over a seat
 function chat(g, txt) {
@@ -656,7 +658,7 @@ function drawTable() {
     const pos = POS[(POS.indexOf(sp.hero) + k) % 6], a = st.acts[pos];
     const amt = a && a.amt ? a.amt : !a && pos === 'SB' ? '0.5' : !a && pos === 'BB' ? '1' : '';
     if (amt) bets += `<div class="bet${a && st.last === pos ? ' in' : ''}" style="left:${g.bx}px;top:${g.by - 14}px"><div class="stk">${chipStack(a && a.kind === 'jam' ? 4 : +amt >= 2 ? 3 : 2)}</div><span class="amt">${amt}</span></div>`;
-    if (pos === 'BTN') bets += dbtn(g);
+    if (pos === (G.T.hu ? 'SB' : 'BTN')) bets += dbtn(g);   // heads-up the small blind holds the button
     const stk = sp.stk ? sp.stk[pos] || 0 : sp.st;                      // ICM spots carry every seat's stack (missing seat = 0)
     const left = +(stk - (st.inv[pos] || (pos === 'SB' ? 0.5 : pos === 'BB' ? 1 : 0)) - (anteFromStack(sp) && pos === 'BB' ? 1 : 0)).toFixed(1);
     if (g.hero) {
@@ -815,7 +817,7 @@ function drawFlopTable() {
   GEO.forEach((g, k) => {
     const pos = POS[(POS.indexOf(hero) + k) % 6], a = st.acts[pos], folded = a && a.kind === 'fold', live = pre ? !folded : pos === hero || pos === vil;
     if (money[pos]) bets += `<div class="bet${st.last === pos ? ' in' : ''}" style="left:${g.bx}px;top:${g.by - 14}px"><div class="stk">${chipStack(money[pos] >= 10 ? 3 : 2)}</div><span class="amt">${money[pos]}</span></div>`;
-    if (pos === 'BTN') bets += dbtn(g);
+    if (pos === (G.T.hu ? 'SB' : 'BTN')) bets += dbtn(g);   // heads-up the small blind holds the button
     const left = +((pre ? depth : G.q.stk ?? sp.stack) - (money[pos] || 0)).toFixed(1);
     if (g.hero) { tags += `<div class="ntag me" style="left:195px;top:492px">You${posTag(pos)}<b class="stk">${left}bb</b></div>`; return; }
     const ty = g.head - 46 * g.S / 400 - 40;
