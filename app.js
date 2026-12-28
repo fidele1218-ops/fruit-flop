@@ -36,7 +36,7 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 'river', name: 'River 20-60', sub: '20-60bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
   // heads-up and 3-max preflop (data/hu3, 12-29): only these seats are dealt in, the rest stand empty; heads-up the button is the small blind
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'hu' + st, row: i ? undefined : 'Heads-up', name: 'Heads-up ' + st, sub: st + 'bb · two players, SB is the button', mark: st, felt: '#E8D4F5', data: 'hu', seats: ['SB', 'BB'], hu: 1, filter: s => s.st === st })),
-  ...[100, 60, 40, 20].map((st, i) => ({ id: 'm' + st, row: i ? undefined : '3-max', name: '3-max ' + st, sub: st + 'bb · button and blinds only', mark: st, felt: '#F5E0C8', data: 'm3', seats: ['BTN', 'SB', 'BB'], filter: s => s.st === st, soon: st === 20 })),   // 3-max 20bb is being re-solved (12-29)
+  ...[100, 60, 40, 20].map((st, i) => ({ id: 'm' + st, row: i ? undefined : '3-max', name: '3-max ' + st, sub: st + 'bb · button and blinds only', mark: st, felt: '#F5E0C8', data: 'm3', seats: ['BTN', 'SB', 'BB'], filter: s => s.st === st })),   // 3-max 20bb re-solved with 2.5x 3-bets (12-29)
   { id: 't100', kind: 'tourney', row: 'Preflop', name: 'Tourney 100', sub: '100bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '100', felt: '#FFF0B8', data: 't100', dead: 1 },
   { id: 'tourney', kind: 'tourney', name: 'Tourney 40', sub: '40bb · open, limp, call, 3-bet, 4-bet, all-in', mark: '40', felt: '#FFE08A', data: 'tourney', dead: 1, filter: s => s.st === 40 },
   { id: 'tmid', kind: 'tourney', name: 'Tourney 25', sub: '20-25bb · open, limp, call, 3-bet, all-in', mark: '25', felt: '#FFD3A0', data: 'tourney', dead: 1, filter: s => s.st === 20 || s.st === 25 },
