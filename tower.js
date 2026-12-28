@@ -1,9 +1,22 @@
-// The Tower: a real heads-up match against one fruit. Every hand is played to the river, the stacks move, and it ends when one side has every chip.
+// The Tower: one fruit per floor, a real heads-up match against each. Every hand is played to the river, the stacks move, and it ends when one side has
+// every chip. Beating a floor opens the next one.
 // The opponent is a small neural network that runs on the phone: lib/tower_net.js (the network), tower_ai.js (its weights; swap this file for a
-// stronger one), lib/duel.js (rules). They load on the first visit. The match is saved after every action.
+// stronger one), lib/duel.js (rules). They load on the first visit. Each floor's match is saved after every action.
 'use strict';
 (() => {
-  const FOE = 'Mika', START = 40, MINE = '#FFB08A', HIS = '#9B6BE0';
+  // The floors, bottom to top: everything about a floor is in this table (blinds are always 0.5/1, so bb = the starting stack of both sides, 40 at most:
+  // the network never saw deeper). call = share of its turns the fruit just checks or calls: 0 = full strength.
+  // What that costs it against the solver, bb per 100 hands: 0.7 83, 0.5 52, 0.35 34, 0.2 20, 0.1 12, 0 5.
+  const FLOORS = [
+    { who: 'Jun', fruit: 'Avocado', color: '#A9C25A', bb: 40, call: .7 },
+    { who: 'Mika', fruit: 'Grape', color: '#9B6BE0', bb: 40, call: .5 },
+    { who: 'Dex', fruit: 'Blueberry', color: '#4A6FE0', bb: 40, call: .35 },
+    { who: 'Rosa', fruit: 'Strawberry', color: '#E5484D', bb: 40, call: .2 },
+    { who: 'Theo', fruit: 'Pineapple', color: '#F6B82E', bb: 40, call: .1 },
+    { who: 'Dealer', fruit: 'Watermelon', color: '#3F9B57', bb: 40, call: 0 },
+  ];
+  // the dealer has no table talk anywhere else in the app
+  const DEALER = { raise: ['The house raises.', 'Stay focused.'], big: ['The house insists.', 'Are you sure?'], jam: ['The house bets it all.', 'Final exam.'], call: ['I see you.', 'Noted.'], fold: ['Well played.', 'Take it.'], check: ['Go ahead.', 'After you.'] };
   const box = $('#tower'), W = 390;
   const CAT = ['High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush'];
   const bb = x => String(Math.round(x * 10) / 10), r1 = x => Math.round(x * 10) / 10;
@@ -14,11 +27,15 @@
     <div id="twFelt"><i></i></div><div id="twBoard"></div><div id="twPot"></div><div id="twD" class="dbtn still"><b>D</b></div>
     <div class="twBet" id="twB0"></div><div class="twBet" id="twB1"></div>
     <div id="twCards"></div><div id="twFoeCards"></div>
-    <div id="twMsg"></div><div id="twActs"></div>
-    <div id="twEnd"><b></b><p></p><div class="twSc"><small></small><b></b></div><span></span><div class="resBtns"><button class="pill" id="twLeave">Leave</button><button class="pill hot" id="twAgain">Rematch</button></div></div>`;
+    <div id="twMsg"></div><div id="twActs"></div><div id="twList"></div>
+    <div id="twEnd"><b></b><p></p><div class="twSc"><small></small><b></b></div><span></span><div class="resBtns"><button class="pill" id="twLeave">Leave</button><button class="pill hot" id="twAgain"></button></div></div>`;
   const el = id => $('#tw' + id);
-  let S = null, ai = null, run = 0, riv = null, look = null;   // look = what the table shows right now (it runs behind S while chips and cards move)
-  const save = () => store.set({ tower: S });
+  let T = null, S = null, F = null, ai = null, run = 0, riv = null, look = null;   // T = all floors {m: running matches, rec: [won, lost]} by fruit, S = this match, F = its floor
+    // look = what the table shows right now (it runs behind S while chips and cards move)
+  const save = () => { if (S.chips[0] && S.chips[1]) T.m[F.who] = S; else delete T.m[F.who]; store.set({ tower: T }); };
+  const rec = f => T.rec[f.who] || [0, 0], beaten = f => rec(f)[0] > 0;
+  const isOpen = i => !i || unlocked() || beaten(FLOORS[i - 1]) || beaten(FLOORS[i]) || !!T.m[FLOORS[i].who];
+  const name = f => nick(f.who), floor = f => FLOORS.indexOf(f) + 1 + 'F', bank = () => r1(S.chips[0] + S.chips[1]);
   const seat = p => S.btn === p ? 1 : 0, who = s => s === seat(0) ? 0 : 1;   // player 0 = you, 1 = the fruit
   // a pause inside a hand: never comes back once the screen was left or a new match began
   const wait = ms => { const id = run; return new Promise(r => setTimeout(() => id === run && r(), ms)); };
@@ -43,7 +60,7 @@
   function paint() {
     const h = S.h;
     for (const p of [0, 1]) {
-      const s = el('S' + p); s.querySelector('small').textContent = (p ? nick(FOE) : 'You') + ' · ' + (S.btn === p ? 'BTN' : 'BB');
+      const s = el('S' + p); s.querySelector('small').textContent = (p ? name(F) : 'You') + ' · ' + (S.btn === p ? 'BTN' : 'BB');
       s.querySelector('b').textContent = bb(look.left[p]) + 'bb'; s.classList.toggle('on', look.turn === p);
       const b = el('B' + p), t = look.bet[p] ? bb(look.bet[p]) : '';
       if (b.dataset.t !== t) { b.dataset.t = t; b.className = 'twBet' + (t ? ' in' : ''); b.innerHTML = t ? chips(look.bet[p]) : ''; if (t) { b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } }
@@ -57,11 +74,11 @@
       B.innerHTML = [0, 1, 2, 3, 4].map(i => i < look.board ? card(h.runout[i], Math.max(0, i - old), i < old ? ' still' : '') : '<div class="twGap"></div>').join('');
       B.dataset.n = S.n + ':' + look.board;
     }
-    const F = el('FoeCards'), f = S.n + (look.show ? 'o' : 'c');
-    if (F.dataset.n !== f) { F.dataset.n = f; F.className = look.show ? 'open' : ''; F.innerHTML = look.show ? h.cards[seat(1)].map((c, i) => card(c, i)).join('') : '<div class="bcard back"></div><div class="bcard back"></div>'; }
+    const C = el('FoeCards'), k = S.n + (look.show ? 'o' : 'c');
+    if (C.dataset.n !== k) { C.dataset.n = k; C.className = look.show ? 'open' : ''; C.innerHTML = look.show ? h.cards[seat(1)].map((c, i) => card(c, i)).join('') : '<div class="bcard back"></div><div class="bcard back"></div>'; }
     const M = el('Cards');
     if (M.dataset.n !== String(S.n)) { M.dataset.n = S.n; M.innerHTML = h.cards[seat(0)].map((c, i) => card(c, i, ' my')).join(''); }
-    slant(S.from[0] / (2 * START));
+    slant(S.from[0] / bank());
   }
   // the table exactly as the saved hand has it
   function settle() {
@@ -69,12 +86,12 @@
     look = { left: [0, 1].map(p => o ? S.chips[p] : r1(S.from[p] - h.put[seat(p)])), bet, pot: o ? r1(2 * Math.min(...h.put)) : r1(2 * h.base), board: o && o.shown ? 5 : Duel.board(h).length, show: !!(o && o.shown), turn: o ? -1 : who(h.turn) };
     paint();
   }
-  const info = () => { el('Info').textContent = `Hand ${S.n}` + (S.w + S.l ? ` · You ${S.w}-${S.l}` : ''); };
+  const info = () => { const [w, l] = rec(F); el('Info').textContent = `${floor(F)} · Hand ${S.n}` + (w + l ? ` · You ${w}-${l}` : ''); };
   const msg = t => { el('Msg').textContent = t || ''; };
   function say(p, t, cls = '') { const e = el('Say' + p); e.textContent = t; e.className = 'twSay ' + cls; if (t) { void e.offsetWidth; e.classList.add('show'); } }
-  const bag = {};
+  let bag = {};
   function talk(k) {   // the fruit's own table talk for the kind of action; it never depends on its cards
-    const a = LINES[FOE][k] || []; if (!bag[k] || !bag[k].length) bag[k] = a.slice().sort(() => Math.random() - .5); return bag[k].pop() || '';
+    const a = (LINES[F.who] || DEALER)[k] || []; if (!bag[k] || !bag[k].length) bag[k] = a.slice().sort(() => Math.random() - .5); return bag[k].pop() || '';
   }
 
   // ---------- a hand ----------
@@ -91,7 +108,7 @@
   function pay() {   // stacks after the hand
     const w = S.h.over.win * (seat(0) ? -1 : 1);
     S.chips = [r1(S.from[0] + w), r1(S.from[1] - w)];
-    if (!S.chips[0]) S.l++; else if (!S.chips[1]) S.w++;
+    if (!S.chips[0] || !S.chips[1]) { const [a, b] = rec(F); T.rec[F.who] = S.chips[0] ? [a + 1, b] : [a, b + 1]; }
   }
   async function start() {   // a new hand comes out, then play
     const h = S.h, o = h.over;
@@ -106,9 +123,9 @@
     while (!S.h.over) {
       look.turn = who(S.h.turn); paint();
       if (look.turn === 0) return ask();
-      el('Acts').innerHTML = ''; msg(nick(FOE) + ' is thinking…'); face(1, 'think'); face(0, 'lookR');
+      el('Acts').innerHTML = ''; msg(name(F) + ' is thinking…'); face(1, 'think'); face(0, 'lookR');
       await wait(60);                                   // let the face change before the network works
-      const t = performance.now(), slot = Duel.think(ai, S.h);
+      const t = performance.now(), slot = Duel.think(ai, S.h, F.call);
       await wait(Math.max(0, 650 + Math.random() * 600 - (performance.now() - t)));
       msg(''); await move(slot);
     }
@@ -126,7 +143,7 @@
     const line = p && Math.random() < (kind === 'jam' ? 1 : .45) ? talk(kind === 'raise' && h.raises > 1 ? 'big' : kind) : '';
     say(1 - p, ''); say(p, label + (line ? '\n' + line : ''), kind);
     sfx(kind === 'raise' && !first && h.raises > 1 ? 'raise3' : { fold: 'fold', check: 'check', call: 'call', raise: 'raise', jam: 'allin' }[kind]);
-    face(p, { fold: 'fold', check: 'nod', call: 'nod', raise: 'raise', jam: p ? 'slam' : 'raise' }[kind]); if (line) voice(FOE, kind === 'fold' ? 'sigh' : 'hmm');
+    face(p, { fold: 'fold', check: 'nod', call: 'nod', raise: 'raise', jam: p ? 'slam' : 'raise' }[kind]); if (line) voice(LINES[F.who] ? F.who : 'Dex', kind === 'fold' ? 'sigh' : 'hmm');
     if (kind === 'jam') { buzz([60, 40, 110]); banner('ALL IN'); face(1 - p, 'wow'); }
     paint(); await wait(kind === 'jam' ? 1300 : line ? 1000 : 600);
     if (h.over || h.street !== s0) await street(h.over ? 0 : Duel.board(h).length);
@@ -148,8 +165,8 @@
     const h = S.h, o = h.over, w = r1(o.win * (seat(0) ? -1 : 1)), cat = p => CAT[o.value[seat(p)] >> 20], out = !S.chips[0] || !S.chips[1];
     look.turn = -1; settle();
     const pot = el('Pot'); pot.className = w > 0 ? 'to0' : w < 0 ? 'to1' : ''; setTimeout(() => { pot.className = ''; }, 900);
-    slant(S.chips[0] / (2 * START));
-    msg(!w ? `Split pot · ${cat(0)}` : (w > 0 ? 'You win ' : nick(FOE) + ' wins ') + bb(Math.abs(w)) + 'bb' + (o.shown ? ' · ' + cat(w > 0 ? 0 : 1) : ''));
+    slant(S.chips[0] / bank());
+    msg(!w ? `Split pot · ${cat(0)}` : (w > 0 ? 'You win ' : name(F) + ' wins ') + bb(Math.abs(w)) + 'bb' + (o.shown ? ' · ' + cat(w > 0 ? 0 : 1) : ''));
     if (o.shown) { say(0, cat(0), 'cat'); say(1, cat(1), 'cat'); }
     sfx(w > 0 ? 'good' : w < 0 ? 'bad' : 'mix'); const big = Math.abs(w) >= 10;
     face(0, w > 0 ? big ? 'cheer' : 'correct' : w < 0 ? big ? 'cry' : 'wrong' : 'shrug'); face(1, w < 0 ? big ? 'laugh' : 'smug' : w > 0 ? big ? 'cry' : 'sus' : 'shrug');
@@ -191,41 +208,83 @@
 
   // ---------- match ----------
   function finale() {
-    const win = !!S.chips[0], E = el('End'), hands = S.n + (S.n === 1 ? ' hand' : ' hands'); el('Acts').innerHTML = ''; msg(''); say(0, ''); say(1, '');
+    const win = !!S.chips[0], E = el('End'), hands = S.n + (S.n === 1 ? ' hand' : ' hands'), up = win && FLOORS[FLOORS.indexOf(F) + 1], [w, l] = rec(F); el('Acts').innerHTML = ''; msg(''); say(0, ''); say(1, '');
     box.classList.add('end', win ? 'win' : 'lose');
     E.querySelector('b').textContent = win ? 'YOU WIN' : 'BUSTED';
-    E.querySelector('p').textContent = win ? `${nick(FOE)} is out of chips after ${hands}.` : `${nick(FOE)} took your whole stack in ${hands}.`;
+    E.querySelector('p').textContent = win ? up ? `${name(F)} is out after ${hands}. ${floor(F)} cleared.` : 'The Dealer is out. You beat the tower!' : `${name(F)} took your whole stack in ${hands}.`;
     E.querySelector('.twSc small').textContent = win ? 'Stack won' : 'Your stack'; E.querySelector('.twSc b').textContent = bb(S.chips[0]) + 'bb';
-    E.querySelector('span').textContent = `You ${S.w} - ${S.l} ${nick(FOE)}`;
+    E.querySelector('span').textContent = `You ${w} - ${l} ${name(F)}`;
+    const A = el('Again'); A.textContent = up ? `Next: ${name(up)} · ${floor(up)}` : 'Rematch'; A.classList.toggle('up', !!up); A.onclick = () => { sfx('tap'); up ? duel(up) : fresh(); };
     confetti('#twEnd', win ? 30 : 0); jingle(win); riv && riv.then(r => { const v = r[win ? 0 : 1]; try { v && v.resizeDrawingSurfaceToCanvas((window.devicePixelRatio || 1) * 1.5); } catch (e) {} });
     const id = run, mood = n => { if (id !== run) return; face(win ? 0 : 1, ['cheer', 'laugh', 'smug'][n % 3]); face(win ? 1 : 0, ['cry', 'sink', 'shake'][n % 3]); setTimeout(mood, 3200, n + 1); }; mood(0);
     info();
   }
   function fresh() {
-    S = { v: 1, chips: [START, START], btn: Math.random() < .5 ? 0 : 1, n: 0, w: S ? S.w : 0, l: S ? S.l : 0 };
-    box.classList.remove('end', 'win', 'lose'); deal(); banner('VS ' + nick(FOE).toUpperCase()); start();
+    clear(); S = { chips: [F.bb, F.bb], btn: Math.random() < .5 ? 0 : 1, n: 0 };
+    deal(); banner('VS ' + name(F).toUpperCase()); start();
   }
-  function resume() {
-    const h = S.h;
-    if (!S.chips[0] || !S.chips[1]) { settle(); return finale(); }   // the match ended on the last visit
-    settle(); h.over ? ended() : play();
+  function clear() { run++; confetti('#twEnd', 0); box.classList.remove('end', 'win', 'lose', 'list'); el('Acts').innerHTML = ''; msg(''); say(0, ''); say(1, ''); }
+  // sit down on a floor: go on with its match, or begin one
+  let foe = '';
+  function duel(f) {
+    clear(); const id = run; if (F !== f) bag = {}; F = f; S = null; slant(.5);
+    ['Board', 'FoeCards', 'Cards'].forEach(k => { el(k).innerHTML = ''; el(k).dataset.n = ''; }); [0, 1].forEach(p => { el('B' + p).innerHTML = ''; el('B' + p).dataset.t = ''; });
+    // white or dark words on the fruit's colour, whichever reads better
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(f.color.slice(i, i + 2), 16)); box.style.setProperty('--his', f.color); box.style.setProperty('--ink', r * .299 + g * .587 + b * .114 > 150 ? '#1B1A17' : '#FFFDF8');
+    if (foe !== f.who) {
+      const old = riv, hero = old ? old.then(r => { r[1] && r[1].cleanup(); return r[0]; }) : makeRive(el('Hero'), 'F_Hero', 'State Machine 1', true); foe = f.who;
+      riv = hero.then(h => makeRive(el('Foe'), 'F_' + f.who, 'State Machine 1', true).then(v => [h, v]));
+    }
+    sync(); msg('Shuffling…');
+    load().then(() => {
+      if (id !== run) return; msg(''); S = T.m[f.who] || null;
+      if (!S) return fresh();
+      settle(); S.h.over ? ended() : play();
+    }).catch(() => { if (id !== run) return; msg('Could not load. Check your connection.'); el('Acts').innerHTML = '<div class="twRow"><button class="act go" id="twRetry">Try again</button></div>'; $('#twRetry').onclick = e => { e.stopPropagation(); duel(f); }; });
+  }
+
+  // ---------- the floors ----------
+  // the lowest floor not beaten yet is the big one; beaten floors can be played again
+  let cast = null;
+  function list() {
+    clear(); const now = FLOORS.findIndex(f => !beaten(f)); box.classList.add('list');
+    if (!cast) {
+      el('List').innerHTML = '<h1>THE TOWER</h1><p></p>' + FLOORS.map((f, i) => `<button class="twFl" data-f="${i}" style="--c:${f.color}"><i></i><canvas></canvas><b>${i + 1}F</b><strong>${f.who === 'Dealer' ? 'The Dealer' : name(f)}</strong><small></small><em></em></button>`).reverse().join('');
+      cast = Promise.all(FLOORS.map((f, i) => makeRive(el('List').querySelector(`[data-f="${i}"] canvas`), 'F_' + f.who, 'State Machine 1', true)));
+    }
+    el('List').querySelector('p').textContent = now < 0 ? 'All six floors beaten. Play any of them again.' : 'Six fruits. One table each. Heads-up.';
+    FLOORS.forEach((f, i) => {
+      const e = el('List').querySelector(`[data-f="${i}"]`), m = T.m[f.who], [w, l] = rec(f), can = isOpen(i);
+      e.className = 'twFl' + (i === now ? ' now' : '') + (beaten(f) ? ' beat' : '') + (can ? '' : ' lock');
+      e.querySelector('small').textContent = w + l ? `You ${w}-${l}` : f.fruit + (i === FLOORS.length - 1 ? ' · final boss' : '');
+      e.querySelector('em').textContent = !can ? '🔒' : m ? `Continue · ${bb(m.chips[0])}bb` : i === now ? 'DUEL' : beaten(f) ? 'BEAT' : 'DUEL';
+      e.querySelector('em').className = m || !beaten(f) ? can ? 'go' : '' : 'stamp';
+    });
+    sync(); load().catch(() => {});   // the network comes in while the floors are on screen
+  }
+  el('List').onclick = e => {
+    const b = e.target.closest('[data-f]'); if (!b) return; const i = +b.dataset.f;
+    if (isOpen(i)) { sfx('tap'); return duel(FLOORS[i]); }
+    sfx('fold'); cast.then(c => { if (!c[i]) return; c[i].play(); fire(c[i], 'shake'); }); b.querySelector('small').textContent = `Beat ${name(FLOORS[i - 1])} first`;
+  };
+  // only what is on screen moves: on the list the next fruit to beat, the others stand still
+  function sync() {
+    const on = !box.classList.contains('hidden'), L = box.classList.contains('list'), now = FLOORS.findIndex(f => !beaten(f));
+    cast && cast.then(c => c.forEach((r, i) => { if (!r) return; stand(r, i !== now); r.play(); if (!on || !L) r.pause(); else if (i !== now) setTimeout(() => box.classList.contains('list') && r.pause(), 400); }));
+    riv && riv.then(r => r.forEach(v => v && (on && !box.classList.contains('list') ? v.play() : v.pause())));
   }
   function open() {
-    const id = ++run;
-    $$('.screen').forEach(s => s.classList.toggle('hidden', s !== box)); current = 'tower';
-    paintMute(); box.classList.remove('end', 'win', 'lose'); el('Acts').innerHTML = ''; confetti('#twEnd', 0); say(0, ''); say(1, ''); slant(.5);
-    if (!riv) riv = Promise.all([makeRive(el('Hero'), 'F_Hero', 'State Machine 1', true), makeRive(el('Foe'), FOE)]);
-    msg('Climbing the stairs…');
-    load().then(() => {
-      if (id !== run) return; msg('');
-      if (!S) { const s = store.get().tower; if (s && s.v === 1 && s.h) S = s; }
-      S ? resume() : fresh();
-    }).catch(() => { if (id !== run) return; msg('Could not load. Check your connection.'); el('Acts').innerHTML = '<div class="twRow"><button class="act go" id="twRetry">Try again</button></div>'; $('#twRetry').onclick = e => { e.stopPropagation(); open(); }; });
+    $$('.screen').forEach(s => s.classList.toggle('hidden', s !== box)); current = 'tower'; paintMute();
+    if (!T) {
+      const s = store.get().tower; T = s && s.m ? s : { m: {}, rec: {} };
+      if (s && s.v === 1) { T.rec.Mika = [s.w, s.l]; if (s.h && s.chips[0] && s.chips[1]) T.m.Mika = { chips: s.chips, btn: s.btn, n: s.n, from: s.from, h: s.h }; }   // up to bc-v311 the grape was the only opponent
+    }
+    list();
   }
-  function leave() { run++; go('home'); }
+  const leave = () => { if (!box.classList.contains('list')) return list(); run++; go('home'); };
   const paintMute = () => { el('Mute').textContent = opt('sfx') || opt('music') ? '🔊' : '🔇'; };
-  el('Back').onclick = leave; el('Leave').onclick = leave; el('Again').onclick = () => { sfx('tap'); run++; confetti('#twEnd', 0); fresh(); };
+  el('Back').onclick = leave; el('Leave').onclick = leave;
   el('Mute').onclick = () => { $('#mute').onclick(); paintMute(); };
-  new MutationObserver(() => { const on = !box.classList.contains('hidden'); riv && riv.then(r => r.forEach(v => v && (on ? v.play() : v.pause()))); }).observe(box, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { const h = box.classList.contains('hidden'); if (h !== sync.h) { sync.h = h; sync(); } }).observe(box, { attributes: true, attributeFilter: ['class'] });
   window.BC_TOWER = { open, get state() { return S; } };
 })();
