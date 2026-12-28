@@ -25,6 +25,14 @@
   const MIN_REACH = 0.05;
   const lineReach = (nodes, acts) => acts.reduce((r, a, i) => { const n = nodes && nodes[i ? acts.slice(0, i).join('/') : 'root'], k = n ? n.a.indexOf(a) : -1; return k < 0 ? r : r * n.f[k] / 100; }, 1);
   const nodeActs = nk => nk === 'root' ? [] : nk.split('/');
+  // how often this hand class itself takes the line (지식 12-29): the product of its own share at every node along `acts` where `side` acted
+  // (OOP acts first on each street). A class that never takes the line (e.g. BB jams 44 on 4-4-2 every time, so it cannot be on the turn after
+  // check-check) is not dealt
+  const classReach = (nodes, acts, cls, side) => acts.reduce((r, a, i) => {
+    if (!r || (i % 2 ? 'ip' : 'oop') !== side) return r;
+    const n = nodes && nodes[i ? acts.slice(0, i).join('/') : 'root']; if (!n) return r;
+    const k = n.a.indexOf(a), f = n.h[cls]; return k < 0 ? r : f ? r * f[k] / 100 : 0;
+  }, 1);
   // who acts at this node and what happened before
   function story(sp, node) {
     const pre = sp.kind === '3bp' ? `${sp.opener} opens, ${sp.opener === sp.oop ? sp.ip : sp.oop} 3-bets, ${sp.opener} calls.` : `${sp.opener} opens, ${sp.opener === sp.oop ? sp.ip : sp.oop} calls.`;
@@ -47,7 +55,7 @@
     for (let tries = 0; tries < 20; tries++) {
       const sp = await loadData(dir + '/' + pick(names)), opts = [];
       for (const [b, nodes] of Object.entries(sp.boards))
-        for (const [nk, n] of Object.entries(nodes)) if (story(sp, nk) && lineReach(nodes, nodeActs(nk)) >= MIN_REACH) for (const [h, fr] of Object.entries(n.h)) if (!(n.x || []).includes(h)) opts.push([[b, nk, h], hard(fr)]);
+        for (const [nk, n] of Object.entries(nodes)) if (story(sp, nk) && lineReach(nodes, nodeActs(nk)) >= MIN_REACH) for (const [h, fr] of Object.entries(n.h)) if (!(n.x || []).includes(h) && classReach(nodes, nodeActs(nk), h, story(sp, nk).hero === sp.oop ? 'oop' : 'ip') >= MIN_REACH) opts.push([[b, nk, h], hard(fr)]);
       if (!opts.length) continue;
       const [b, nk, h] = pickW(opts), n = sp.boards[b][nk], hand = deal(h, b);
       if (hand) return { sp, b, nk, h, n, hand, fr: n.h[h], s: story(sp, nk), st: idx[sp.spot] ? idx[sp.spot].st : null };
@@ -92,8 +100,13 @@
       // or the most-played action is > 10% of the pot worse than the best one (12-24 EV review: the EV bars would contradict the answer)
       const ok = Object.keys(n.h).filter(c => { const f = n.h[c], ev = n.e[c], big = f.map((x, i) => x >= 20 ? i : -1).filter(i => i >= 0), top = f.indexOf(Math.max(...f));
         return !(big.length > 1 && Math.max(...big.map(i => ev[i])) - Math.min(...big.map(i => ev[i])) > 0.1 * nodePot) && Math.max(...ev) - ev[top] <= 0.1 * nodePot; });
-      if (!ok.length) continue;
-      const board = b + tc + (rc || ''), hcl = pickW(ok.map(c => [c, hard(n.h[c])])), hand = deal(hcl, board); if (!hand) continue;
+      // the hero's own earlier streets: its share of the flop line (and the turn line before a river)
+      const side = nk === 'root' ? 'oop' : 'ip', tacts = tl ? tl.split('/') : [], tnodes = {};
+      if (tt) tacts.forEach((a, i) => { const k = i ? tacts.slice(0, i).join('/') : 'root', raw = tt.boards[b][fl][tc][k]; if (raw) tnodes[k] = node(raw); });
+      const mine = c => classReach(fsp.boards[b], fl.split('/'), c, side) * (tt ? classReach(tnodes, tacts, c, side) : 1);
+      const ok2 = ok.filter(c => mine(c) >= MIN_REACH);
+      if (!ok2.length) continue;
+      const board = b + tc + (rc || ''), hcl = pickW(ok2.map(c => [c, hard(n.h[c])])), hand = deal(hcl, board); if (!hand) continue;
       const sp = { spot: name, kind: fsp.kind, opener: fsp.opener, oop: fsp.oop, ip: fsp.ip, pot, stack };
       const pre = fsp.kind === '3bp' ? `${fsp.opener} opens, ${fsp.opener === fsp.oop ? fsp.ip : fsp.oop} 3-bets, ${fsp.opener} calls.` : `${fsp.opener} opens, ${fsp.opener === fsp.oop ? fsp.ip : fsp.oop} calls.`;
       const say = (p, a) => { const me = p === hero, w = a.split(' '); return `${me ? 'you' : p} ${w[0].toLowerCase()}${me ? '' : 's'}${w[1] ? ' ' + w[1] : ''}`; };

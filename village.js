@@ -1,4 +1,4 @@
-// Fruit Flop village: seven buildings (Fruit Cup is coming soon) shaped like fruit, each with its regulars behind the window (Rive F_*).
+// Fruit Flop village: seven buildings shaped like fruit, each with its regulars behind the window (Rive F_*).
 // story.js drives it: BC_VILLAGE.tick(cam, dark) every street frame, pause() when the street is hidden. One translated DOM layer, so scrolling is cheap.
 (() => {
   const K = '#1B1A17', W = 390, box = document.createElement('div'); box.id = 'village'; box.setAttribute('aria-hidden', 'true');
@@ -58,11 +58,11 @@
       [118, 152, 186, 220, 254].map(x => r(x, 176, 18, 22, '#CBBFA8', 2, 3)).join('') + p('M108,178 L195,122 L282,178 Z', '#7A5BC7') + p('M195,122 V140', 'none', 3) + c(195, 120, 7, '#FFD04A', 3) +
       `<rect class="lt" x="172" y="214" width="46" height="58" rx="23" stroke="${K}" stroke-width="3.5"/>` +
       door(165, 60, 566, '#6B4A2E') + c(214, 606, 3.5, '#FFE08A', 2) + sg(r(92, 312, 206, 52, '#2B1A3A', 12) + t('THE TOWER', 195, 349, 33, '', 'nC')),
-    // Fruit Cup (coming soon, user 12-22): a stadium under half an orange, a trophy on top
+    // Fruit Cup (open since 12-29): a stadium under half an orange, a trophy on top
     cup: p('M24,640 V392 H366 V640 Z', '#F3E6CC') + [62, 124, 248, 310].map(x => p(`M${x - 2},560 V482 A20,20 0 0 1 ${x + 38},482 V560 Z`, '#E7D3AE', 3) + `<rect class="lt" x="${x + 6}" y="488" width="24" height="30" rx="12" stroke="${K}" stroke-width="2.5"/>`).join('') +
       p('M24,394 A171,171 0 0 1 366,394 Z', '#FF9A3C') + p('M44,394 A151,151 0 0 1 346,394 Z', '#FFC56B', 3) + [-80, -55, -30, 0, 30, 55, 80].map(a => { const q = (a - 90) * Math.PI / 180; return p(`M195,394 L${(195 + 148 * Math.cos(q)).toFixed(1)},${(394 + 148 * Math.sin(q)).toFixed(1)}`, 'none', 2.5); }).join('') +
       p('M170,226 H220 Q220,262 195,268 Q170,262 170,226 Z', '#FFD04A') + p('M170,234 Q150,236 156,252 Q162,262 174,256 M220,234 Q240,236 234,252 Q228,262 216,256', 'none', 3) + p('M190,268 H200 V282 H190 Z M178,282 H212 V292 H178 Z', '#E0A93A', 3) +
-      sg(r(70, 404, 250, 56, '#1B1A17', 12) + t('FRUIT CUP', 195, 444, 38, '', 'nY') + r(112, 476, 166, 38, '#FF5A36', 9) + t('COMING SOON', 195, 502, 20, '#FFFDF8')) +
+      sg(r(70, 404, 250, 56, '#1B1A17', 12) + t('FRUIT CUP', 195, 444, 38, '', 'nY') + r(112, 476, 166, 38, '#FF5A36', 9) + t('LAST ONE WINS', 195, 502, 20, '#FFFDF8')) +
       door(160, 70, 560, '#2F8F5B') + c(222, 604, 3.5, '#FFE08A', 2) + `<path d="M24,641 H366 L346,700 H44 Z" fill="#2F8F5B"/>`
   };
   // who is home: [artboard, window x, y, w, h, corner radius, frame colour, [[fruit, left, top, size]...]]
