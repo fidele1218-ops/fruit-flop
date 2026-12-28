@@ -45,7 +45,7 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 'bubble', kind: 'tourney', row: 'ICM', chip: '#FF8FC8', name: 'Bubble', sub: '10-30bb · all-in, call (ICM)', mark: 'ICM', felt: '#FFC9B8', data: 'icm', dead: 1, filter: s => s.sc.startsWith('bubble') },
   { id: 'ftable', kind: 'tourney', chip: '#3FC7B4', name: 'Final table', sub: '8-40bb · all-in, call (ICM)', mark: 'FT', felt: '#FFB0A0', data: 'icm', dead: 1, filter: s => s.sc.startsWith('final') },
   ...[40, 25, 20, 15].map((st, i) => ({ id: 'tf' + st, kind: 'tourney', row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, dir: 'tflop', st: [st] })),
-  ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
+  ...[40, 25, 20, 15].map((st, i) => ({ id: 'tu' + st, kind: 'tourney', row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, BB ante, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'tflop', st: [st], soon: true })),   // turn tables (user 12-21); soon 12-29: tourney turn data is on the old (pre card-removal) ranges until its re-solve
   { id: 'triver', kind: 'tourney', row: 'River', name: 'River tables', sub: '15-40bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
 ];
 // seats clockwise from hero; x/head = scene coords of the head centre, S = canvas size, bx/by = bet spot on the felt
