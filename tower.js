@@ -4,16 +4,17 @@
 // stronger one), lib/duel.js (rules). They load on the first visit. Each floor's match is saved after every action.
 'use strict';
 (() => {
-  // The floors, bottom to top: everything about a floor is in this table (blinds are always 0.5/1, so bb = the starting stack of both sides, 40 at most:
-  // the network never saw deeper). call = share of its turns the fruit just checks or calls: 0 = full strength.
-  // What that costs it against the solver, bb per 100 hands: 0.7 83, 0.5 52, 0.35 34, 0.2 20, 0.1 12, 0 5.
+  // The floors, bottom to top: everything about a floor is in this table. bb = the starting stack of both sides (blinds are always 0.5/1; 40 at most, the
+  // network never saw deeper). One network plays them all: habit = its character (lib/duel.js HABITS), by = how strong (0 none - 1 always), heat = how unsure
+  // it is between the choices it considers (1 = full strength). Lost to the dealer's level at 20bb, bb per 100 hands (+-5): 15, 10, 6, 4, 3, 0. Meant to be
+  // mild (user 12-29): felt over many hands, not in one. line = who it is, under the name (user's OK 12-29); secret = shown in the review once beaten.
   const FLOORS = [
-    { who: 'Jun', fruit: 'Avocado', color: '#A9C25A', bb: 40, call: .7 },
-    { who: 'Mika', fruit: 'Grape', color: '#9B6BE0', bb: 40, call: .5 },
-    { who: 'Dex', fruit: 'Blueberry', color: '#4A6FE0', bb: 40, call: .35 },
-    { who: 'Rosa', fruit: 'Strawberry', color: '#E5484D', bb: 40, call: .2 },
-    { who: 'Theo', fruit: 'Pineapple', color: '#F6B82E', bb: 40, call: .1 },
-    { who: 'Dealer', fruit: 'Watermelon', color: '#3F9B57', bb: 40, call: 0 },
+    { who: 'Jun', fruit: 'Avocado', color: '#A9C25A', bb: 40, habit: 'curious', by: .7, heat: 3, line: "Opens every box, even other people's.", secret: 'Avo calls too much. Bet your good hands, skip the bluffs.' },
+    { who: 'Mika', fruit: 'Grape', color: '#9B6BE0', bb: 40, habit: 'timid', by: .35, heat: 2, line: 'Checks the door lock three times.', secret: 'Grapey folds to bets too often. Bluff more.' },
+    { who: 'Dex', fruit: 'Blueberry', color: '#4A6FE0', bb: 40, habit: 'lazy', by: .6, heat: 3, line: 'Starts a diet on Monday, quits on Tuesday.', secret: 'Blu gives up on the turn and river. Keep betting.' },
+    { who: 'Rosa', fruit: 'Strawberry', color: '#E5484D', bb: 40, habit: 'honest', by: 1, heat: 2, line: "Can't keep a surprise party secret.", secret: 'Berry never bluffs after the flop. Fold when Berry bets.' },
+    { who: 'Theo', fruit: 'Pineapple', color: '#F6B82E', bb: 40, habit: 'reckless', by: .1, heat: 1, line: 'Jumps first, looks later.', secret: 'Piney bets and bluffs too much. Call more.' },
+    { who: 'Dealer', fruit: 'Watermelon', color: '#3F9B57', bb: 40, habit: '', by: 0, heat: 1, line: 'Nobody has ever seen a drop of sweat.', secret: 'The Dealer has no habit to find. Play well.' },
   ];
   // the dealer has no table talk anywhere else in the app
   const DEALER = { raise: ['The house raises.', 'Stay focused.'], big: ['The house insists.', 'Are you sure?'], jam: ['The house bets it all.', 'Final exam.'], call: ['I see you.', 'Noted.'], fold: ['Well played.', 'Take it.'], check: ['Go ahead.', 'After you.'] };
@@ -28,7 +29,7 @@
     <div class="twBet" id="twB0"></div><div class="twBet" id="twB1"></div>
     <div id="twCards"></div><div id="twFoeCards"></div>
     <div id="twMsg"></div><div id="twActs"></div><div id="twList"></div>
-    <div id="twEnd"><b></b><p></p><div class="twSc"><small></small><b></b></div><span></span><div class="resBtns"><button class="pill" id="twLeave">Leave</button><button class="pill hot" id="twAgain"></button></div></div>`;
+    <div id="twEnd"><b></b><p></p><div class="twSc"><small></small><b></b></div><span></span><button class="pill" id="twEndRev">Review hands</button><div class="resBtns"><button class="pill" id="twLeave">Leave</button><button class="pill hot" id="twAgain"></button></div></div>`;
   const el = id => $('#tw' + id);
   let T = null, S = null, F = null, ai = null, run = 0, riv = null, look = null;   // T = all floors {m: running matches, rec: [won, lost]} by fruit, S = this match, F = its floor
     // look = what the table shows right now (it runs behind S while chips and cards move)
@@ -101,14 +102,16 @@
     return d.slice(0, 9);
   }
   function deal() {
-    S.btn = 1 - S.btn; S.n++; S.from = S.chips.slice(); S.h = Duel.newHand(deck9(), Math.min(...S.chips));
+    const d = deck9(), s = Math.min(...S.chips);
+    S.btn = 1 - S.btn; S.n++; S.from = S.chips.slice(); S.h = Duel.newHand(d, s);
+    S.log = (S.log || []).slice(-99).concat({ n: S.n, b: S.btn, d, s, a: [] });   // for the review: about 60 bytes a hand, the last 100 hands
     if (S.h.over) pay();
     save();
   }
   function pay() {   // stacks after the hand
     const w = S.h.over.win * (seat(0) ? -1 : 1);
     S.chips = [r1(S.from[0] + w), r1(S.from[1] - w)];
-    if (!S.chips[0] || !S.chips[1]) { const [a, b] = rec(F); T.rec[F.who] = S.chips[0] ? [a + 1, b] : [a, b + 1]; }
+    if (!S.chips[0] || !S.chips[1]) { const [a, b] = rec(F); T.rec[F.who] = S.chips[0] ? [a + 1, b] : [a, b + 1]; if (S.log) T.last = { who: F.who, log: S.log }; }
   }
   async function start() {   // a new hand comes out, then play
     const h = S.h, o = h.over;
@@ -125,19 +128,23 @@
       if (look.turn === 0) return ask();
       el('Acts').innerHTML = ''; msg(name(F) + ' is thinking…'); face(1, 'think'); face(0, 'lookR');
       await wait(60);                                   // let the face change before the network works
-      const t = performance.now(), slot = Duel.think(ai, S.h, F.call);
+      const t = performance.now(), slot = Duel.think(ai, S.h, F);
       await wait(Math.max(0, 650 + Math.random() * 600 - (performance.now() - t)));
       msg(''); await move(slot);
     }
     ended();
   }
+  // an action (0 fold, 1 check or call, above 1 = chips over the whole hand) in words, before it is played
+  function tell(h, x) {
+    const op = h.put[1 - h.turn], first = !!h.street && !h.raises, to = r1((x > 1 ? x : op) - h.base);
+    const kind = !x ? 'fold' : x === 1 ? op - h.put[h.turn] > 1e-6 ? 'call' : 'check' : x >= h.stack - 1e-6 ? 'jam' : 'raise';
+    return { kind, to, first, label: { fold: 'Fold', check: 'Check', call: 'Call', jam: 'All-in ' + bb(to), raise: (first ? 'Bet ' : 'Raise to ') + bb(to) }[kind] };
+  }
   // one action: the rules first (and saved), then the show
   async function move(slot, size) {
-    const h = S.h, p = who(h.turn), s0 = h.street, base = h.base, op = h.put[1 - h.turn], facing = op - h.put[h.turn] > 1e-6, first = s0 ? !h.raises : false;
+    const h = S.h, p = who(h.turn), s0 = h.street, x = size != null ? r1(size) : slot < 2 ? slot : Duel.menu(h)[slot], { kind, to, first, label } = tell(h, x), g = S.log && S.log[S.log.length - 1];
+    if (g && g.n === S.n) g.a.push(x);
     Duel.act(h, slot, size); if (h.over) pay(); save();
-    const to = r1(h.put[seat(p)] - base), last = h.hist[h.hist.length - 1][1], jam = last > 1 && h.put[seat(p)] >= h.stack - 1e-6;
-    const kind = last === 0 ? 'fold' : last === 1 ? facing ? 'call' : 'check' : jam ? 'jam' : 'raise';
-    const label = { fold: 'Fold', check: 'Check', call: 'Call', jam: 'All-in ' + bb(to), raise: (first ? 'Bet ' : 'Raise to ') + bb(to) }[kind];
     look.turn = -1;
     if (kind !== 'fold' && kind !== 'check') { look.bet[p] = to; look.left[p] = r1(S.from[p] - h.put[seat(p)]); }
     const line = p && Math.random() < (kind === 'jam' ? 1 : .45) ? talk(kind === 'raise' && h.raises > 1 ? 'big' : kind) : '';
@@ -170,7 +177,7 @@
     if (o.shown) { say(0, cat(0), 'cat'); say(1, cat(1), 'cat'); }
     sfx(w > 0 ? 'good' : w < 0 ? 'bad' : 'mix'); const big = Math.abs(w) >= 10;
     face(0, w > 0 ? big ? 'cheer' : 'correct' : w < 0 ? big ? 'cry' : 'wrong' : 'shrug'); face(1, w < 0 ? big ? 'laugh' : 'smug' : w > 0 ? big ? 'cry' : 'sus' : 'shrug');
-    el('Acts').innerHTML = `<div class="twRow"><button class="act go" data-next>${out ? 'See result' : 'Next hand'}</button></div>`;
+    el('Acts').innerHTML = `<div class="twRow">${S.log && S.log.length ? '<button class="act" data-rev>Review</button>' : ''}<button class="act go" data-next>${out ? 'See result' : 'Next hand'}</button></div>`;
   }
 
   // ---------- your move ----------
@@ -199,6 +206,7 @@
   el('Acts').oninput = e => { const [lo, hi] = lim, a = lo - off, v = +e.target.value; size(v >= 1000 ? hi : off + a * ((hi - off) / a) ** (v / 1000), true); };
   el('Acts').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if ('rev' in d) { sfx('tap'); return review({ who: F.who, log: S.log }, S.log.length - 1); }
     if ('next' in d) { sfx('tap'); if (!S.chips[0] || !S.chips[1]) return finale(); deal(); return start(); }
     if (d.to) { sfx('tap'); return size(+d.to); }
     if (d.d) { sfx('tap'); return size(to + +d.d); }
@@ -214,7 +222,7 @@
     E.querySelector('p').textContent = win ? up ? `${name(F)} is out after ${hands}. ${floor(F)} cleared.` : 'The Dealer is out. You beat the tower!' : `${name(F)} took your whole stack in ${hands}.`;
     E.querySelector('.twSc small').textContent = win ? 'Stack won' : 'Your stack'; E.querySelector('.twSc b').textContent = bb(S.chips[0]) + 'bb';
     E.querySelector('span').textContent = `You ${w} - ${l} ${name(F)}`;
-    const A = el('Again'); A.textContent = up ? `Next: ${name(up)} · ${floor(up)}` : 'Rematch'; A.classList.toggle('up', !!up); A.onclick = () => { sfx('tap'); up ? duel(up) : fresh(); };
+    el('EndRev').hidden = !(T.last && T.last.log && T.last.log.length); const A = el('Again'); A.textContent = up ? `Next: ${name(up)} · ${floor(up)}` : 'Rematch'; A.classList.toggle('up', !!up); A.onclick = () => { sfx('tap'); up ? duel(up) : fresh(); };
     confetti('#twEnd', win ? 30 : 0); jingle(win); riv && riv.then(r => { const v = r[win ? 0 : 1]; try { v && v.resizeDrawingSurfaceToCanvas((window.devicePixelRatio || 1) * 1.5); } catch (e) {} });
     const id = run, mood = n => { if (id !== run) return; face(win ? 0 : 1, ['cheer', 'laugh', 'smug'][n % 3]); face(win ? 1 : 0, ['cry', 'sink', 'shake'][n % 3]); setTimeout(mood, 3200, n + 1); }; mood(0);
     info();
@@ -243,23 +251,46 @@
     }).catch(() => { if (id !== run) return; msg('Could not load. Check your connection.'); el('Acts').innerHTML = '<div class="twRow"><button class="act go" id="twRetry">Try again</button></div>'; $('#twRetry').onclick = e => { e.stopPropagation(); duel(f); }; });
   }
 
+  // ---------- hand review (screen: review.js) ----------
+  // m = {who, log}. Under each of your decisions stands, small, what the dealer (the network at full strength) would do there: a strong player's view, not a
+  // solver's, and never a grade. Until the match is over the fruit's cards stay hidden unless they were shown; what its habit was comes out once its floor is beaten.
+  function review(m, at = -1) {
+    const f = FLOORS.find(x => x.who === m.who), running = T.m[m.who], done = !(running && running.log === m.log), id = run;
+    Promise.all([load(), window.BC_REVIEW || loadJS('review.js')]).then(() => id === run && (BC_REVIEW.open(box, { title: 'You vs ' + name(f), note: beaten(f) ? f.secret : '', count: m.log.length, at, hand: i => played(m.log[i], f, done), close: sync }), sync())).catch(() => {});
+  }
+  function played(g, f, done) {   // a saved hand in the form review.js reads
+    const me = g.b ? 0 : 1, acts = [], pc = v => Math.round(v * 100);
+    const h = Duel.replay(g, (h, x) => {
+      const { kind, to } = tell(h, x), a = { seat: h.turn, street: h.street, kind: kind === 'jam' ? 'raise' : kind, to: kind === 'fold' ? 0 : to, allIn: (x > 1 ? x : h.put[1 - h.turn]) >= h.stack - 1e-6 && kind !== 'check' && !!x }; acts.push(a);
+      if (h.turn !== me) return;
+      const p = Duel.advice(ai, h), up = h.street && !h.raises ? 'Bet' : 'Raise';
+      a.tip = 'Dealer: ' + [['Fold', p[0]], [h.put[1 - me] > h.put[me] ? 'Call' : 'Check', p[1]], [up, p[2] + p[3] + p[4]], ['All-in', p[5]]].filter(([, v]) => pc(v) > 0).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${pc(v)}%`).join(' · ');
+    });
+    const o = h.over, w = r1(o.win);
+    return { n: g.n, me, bb: 1, ante: 0, board: h.runout.slice(0, o.shown ? 5 : Duel.board(h).length), acts, net: [w, -w], shown: o.shown, made: o.shown ? o.value.map(v => CAT[v >> 20]) : null,
+      seats: [0, 1].map(s => ({ name: name(f), pos: s ? 'BTN' : 'BB', start: g.s, post: Math.min(s ? .5 : 1, g.s), cards: s === me || done || o.shown ? h.cards[s] : null })) };
+  }
+  el('EndRev').onclick = () => { sfx('tap'); review(T.last); };
+
   // ---------- the floors ----------
   // the lowest floor not beaten yet is the big one; beaten floors can be played again
   let cast = null;
   function list() {
     clear(); const now = FLOORS.findIndex(f => !beaten(f)); box.classList.add('list');
     if (!cast) {
-      el('List').innerHTML = '<h1>THE TOWER</h1><p></p>' + FLOORS.map((f, i) => `<button class="twFl" data-f="${i}" style="--c:${f.color}"><i></i><canvas></canvas><b>${i + 1}F</b><strong>${f.who === 'Dealer' ? 'The Dealer' : name(f)}</strong><small></small><em></em></button>`).reverse().join('');
+      el('List').innerHTML = '<h1>THE TOWER</h1><p></p>' + FLOORS.map((f, i) => `<button class="twFl" data-f="${i}" style="--c:${f.color}"><i></i><canvas></canvas><b>${i + 1}F</b><strong>${f.who === 'Dealer' ? 'The Dealer' : name(f)}</strong><small>${f.line}</small><em></em></button>`).reverse().join('') + '<button class="pill" id="twLast"></button>';
+      $('#twLast').onclick = () => { sfx('tap'); review(T.last); };
       cast = Promise.all(FLOORS.map((f, i) => makeRive(el('List').querySelector(`[data-f="${i}"] canvas`), 'F_' + f.who, 'State Machine 1', true)));
     }
     el('List').querySelector('p').textContent = now < 0 ? 'All six floors beaten. Play any of them again.' : 'Six fruits. One table each. Heads-up.';
     FLOORS.forEach((f, i) => {
       const e = el('List').querySelector(`[data-f="${i}"]`), m = T.m[f.who], [w, l] = rec(f), can = isOpen(i);
       e.className = 'twFl' + (i === now ? ' now' : '') + (beaten(f) ? ' beat' : '') + (can ? '' : ' lock');
-      e.querySelector('small').textContent = w + l ? `You ${w}-${l}` : f.fruit + (i === FLOORS.length - 1 ? ' · final boss' : '');
+      e.querySelector('b').textContent = `${i + 1}F` + (w + l ? ` · ${w}-${l}` : ''); e.querySelector('small').textContent = f.line;
       e.querySelector('em').textContent = !can ? '🔒' : m ? `Continue · ${bb(m.chips[0])}bb` : i === now ? 'DUEL' : beaten(f) ? 'BEAT' : 'DUEL';
       e.querySelector('em').className = m || !beaten(f) ? can ? 'go' : '' : 'stamp';
     });
+    $('#twLast').hidden = !T.last; if (T.last) $('#twLast').textContent = `Review last match · ${nick(T.last.who)}`;
     sync(); load().catch(() => {});   // the network comes in while the floors are on screen
   }
   el('List').onclick = e => {
@@ -269,7 +300,7 @@
   };
   // only what is on screen moves: on the list the next fruit to beat, the others stand still
   function sync() {
-    const on = !box.classList.contains('hidden'), L = box.classList.contains('list'), now = FLOORS.findIndex(f => !beaten(f));
+    const on = !box.classList.contains('hidden') && !box.classList.contains('rvOn'), L = box.classList.contains('list'), now = FLOORS.findIndex(f => !beaten(f));
     cast && cast.then(c => c.forEach((r, i) => { if (!r) return; stand(r, i !== now); r.play(); if (!on || !L) r.pause(); else if (i !== now) setTimeout(() => box.classList.contains('list') && r.pause(), 400); }));
     riv && riv.then(r => r.forEach(v => v && (on && !box.classList.contains('list') ? v.play() : v.pause())));
   }
@@ -281,7 +312,7 @@
     }
     list();
   }
-  const leave = () => { if (!box.classList.contains('list')) return list(); run++; go('home'); };
+  const leave = () => { if (box.classList.contains('rvOn')) { sfx('tap'); return BC_REVIEW.back(); } if (!box.classList.contains('list')) return list(); run++; go('home'); };
   const paintMute = () => { el('Mute').textContent = opt('sfx') || opt('music') ? '🔊' : '🔇'; };
   el('Back').onclick = leave; el('Leave').onclick = leave;
   el('Mute').onclick = () => { $('#mute').onclick(); paintMute(); };
