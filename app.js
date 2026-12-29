@@ -32,8 +32,7 @@ const TABLES = [   // Casino > Cash rows by street (Preflop now; Flop/Turn/River
   { id: 'alley', name: 'Back Alley', sub: '20-100bb · every spot', mark: '🌙', felt: '#3A3440', data: 'cash' },
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'f' + st, row: i ? undefined : 'Flop', name: 'Flop ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, st: [st] })),
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'u' + st, row: i ? undefined : 'Turn', name: 'Turn ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#C9D2F5', flop: 1, turn: 1, dir: 'turn', src: 'flop', st: [st] })),   // turn tables (user 12-21): Pro, like the flop
-  { id: 'r100', row: 'River', name: 'River 100', sub: '100bb · heads-up, check, bet, call, raise', mark: 100, felt: '#BFD7FF', flop: 1, river: 1, dir: 'river', src: 'flop', st: [100] },
-  { id: 'river', name: 'River 20-60', sub: '20-60bb · river', mark: '♠', felt: '#BFD7FF', soon: true },
+  ...[100, 60, 40, 20].map((st, i) => ({ id: 'r' + st, row: i ? undefined : 'River', name: 'River ' + st, sub: st + 'bb · heads-up, check, bet, call, raise', mark: st, felt: '#BFD7FF', flop: 1, river: 1, dir: 'river', src: 'flop', st: [st] })),   // 60/40/20 river (12-29, claude/cash-river)
   // heads-up and 3-max preflop (data/hu3, 12-29): only these seats are dealt in, the rest stand empty; heads-up the button is the small blind
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'hu' + st, row: i ? undefined : 'Heads-up', name: 'Heads-up ' + st, sub: st + 'bb · two players, SB is the button', mark: st, felt: '#E8D4F5', data: 'hu', seats: ['SB', 'BB'], hu: 1, filter: s => s.st === st })),
   ...[100, 60, 40, 20].map((st, i) => ({ id: 'm' + st, row: i ? undefined : '3-max', name: '3-max ' + st, sub: st + 'bb · button and blinds only', mark: st, felt: '#F5E0C8', data: 'm3', seats: ['BTN', 'SB', 'BB'], filter: s => s.st === st })),   // 3-max 20bb re-solved with 2.5x 3-bets (12-29)
