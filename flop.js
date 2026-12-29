@@ -23,7 +23,7 @@
   // how often the solver gets to a node: the product of its whole-range action shares along the line. A node the file does not store counts as 1.
   // Lines reached under 5% are not dealt: their numbers are noise (user 12-22)
   const MIN_REACH = 0.05;
-  const lineReach = (nodes, acts) => acts.reduce((r, a, i) => { const n = nodes && nodes[i ? acts.slice(0, i).join('/') : 'root'], k = n ? n.a.indexOf(a) : -1; return k < 0 ? r : r * n.f[k] / 100; }, 1);
+  const lineReach = (nodes, acts) => acts.reduce((r, a, i) => { const n = nodes && nodes[i ? acts.slice(0, i).join('/') : 'root'], k = n ? n.a.indexOf(a) : -1; return k < 0 ? r : n.f ? r * n.f[k] / 100 : 0; }, 1);   // f null = no hand reaches this node: reach 0
   const nodeActs = nk => nk === 'root' ? [] : nk.split('/');
   // how often this hand class itself takes the line (지식 12-29): the product of its own share at every node along `acts` where `side` acted
   // (OOP acts first on each street). A class that never takes the line (e.g. BB jams 44 on 4-4-2 every time, so it cannot be on the turn after
