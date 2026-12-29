@@ -636,9 +636,9 @@ function chipStack(n, big) {
   const C = ['#FF5A36', '#FFFDF8', '#3D7BFF', '#FFE08A'];
   return Array.from({ length: n }, (_, i) => `<div class="chip" style="left:2px;top:${12 - i * 4}px;background:${C[i % 4]}"></div>`).join('');
 }
-// Push/fold data (4-8bb): the BB pays its ante out of the stack. GTOpen tourney solves (10bb+):
-// the ante is posted on top, so the BB keeps the full stack.
-const anteFromStack = sp => !!G.T.dead && /push/.test(sp.type);
+// The BB pays its ante out of the stack (plays S-1) in push/fold data (4-8bb) and in the 15-40bb tourney
+// re-solve (bc-v312, e.g. BB:All-in 39 at 40bb). 10bb and t100 post the ante on top: full stack.
+const anteFromStack = sp => !!G.T.dead && (/push/.test(sp.type) || [15, 20, 25, 40].includes(sp.st));
 // the dealer button: a big puck on the felt right in front of the button seat (user 12-21: make the position clear)
 function dbtn(g) {
   const x = g.hero ? 252 : g.bx + (g.x - g.bx) * 0.22 + (g.bx < 195 ? 24 : g.bx > 195 ? -24 : 34), y = g.hero ? 446 : g.by + (g.bx === 195 ? 4 : 22);
