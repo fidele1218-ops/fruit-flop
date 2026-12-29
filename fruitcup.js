@@ -169,11 +169,14 @@
       paint(); sfx('flip'); await wait(600);
       while ((look.board || 0) < 5) { look.board = (look.board || 0) < 3 ? 3 : look.board + 1; paint(); sfx('flip'); await wait(look.board === 3 ? 900 : 1000); }
     }
-    const won = Object.entries(O.won).filter(([, w]) => w > 0).map(([s]) => +s), best = O.shown ? Math.max(...won.map(s => O.value[s])) : 0;
+    // a pot only one player is in (the chips nobody could call) is a refund, not a win: only contested pots name winners (user 12-29)
+    const got = {}; O.pots.filter(p => !O.shown || p.who.length > 1).forEach(p => { const best = O.shown ? Math.max(...p.who.map(s => O.value[s])) : 0, w = O.shown ? p.who.filter(s => O.value[s] === best) : p.who; w.forEach(s => got[s] = (got[s] || 0) + p.amt / w.length); });
+    const won = Object.keys(got).map(Number).sort((a, b) => got[b] - got[a]);
     look.win = won; look.bub = {};
     won.forEach(s => look.bub[s] = [O.shown ? CAT[O.value[s] >> 20] : 'Wins', 'call']);
     const net = s => O.won[s] - H.put[s] - (s === H.bbSeat ? H.ante : 0);
-    msg(won.length > 1 ? 'Split pot' : (won[0] ? name(won[0]) + ' wins ' : 'You win ') + bb(O.won[won[0]]) + 'bb' + (O.shown ? ' · ' + CAT[best >> 20] : ''));
+    const split = O.pots.some(p => (!O.shown || p.who.length > 1) && p.who.filter(s => !O.shown || O.value[s] === Math.max(...p.who.map(x => O.value[x]))).length > 1);
+    msg(split ? 'Split pot' : (won[0] ? name(won[0]) + ' wins ' : 'You win ') + bb(Math.round(got[won[0]])) + 'bb' + (O.shown ? ' · ' + CAT[O.value[won[0]] >> 20] : ''));
     look.potTxt = ' '; paint(); look.potTxt = '';
     sfx(won.includes(0) ? 'good' : H.alive.includes(0) && !H.folded[0] ? 'bad' : 'mix');
     won.forEach(s => face(s, 'cheer')); H.alive.filter(s => s && !won.includes(s) && net(s) < 0 && !H.folded[s]).forEach(s => face(s, 'cry'));
