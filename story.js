@@ -100,7 +100,7 @@
     if (st.moves) {
       body.innerHTML = `<div class="tMoves">${[['Fold', '#E6E1D6', 'Throw the cards away. Lose nothing more.'], ['Call', '#BFD7FF', 'Pay the same as the last bet.'], ['Raise', '#FFC9B8', 'Bet more. Others must pay more to stay.']].map(([n, c, t]) => `<div><span class="act" style="background:${c}">${n}</span><p>${t}</p></div>`).join('')}</div>`; return;
     }
-    if (st.pot || st.vs || st.rg || st.choice || st.gfx) {
+    if (st.pot || st.vs || st.rg || st.choice || st.gfx || st.rows) {   // rows alone: a say step that shows cards (Academy x_n_ chapters)
       const v = st.gfx ? GFX[st.gfx]() : st.pot ? potHTML(st.pot[0], st.pot[1], st.show && !st.choice) : st.vs ? eqvHTML(...st.vs) : st.rg ? rgHTML(st) : st.rows ? rowsHTML(st.rows) : '';
       body.innerHTML = v + (st.choice ? `<div class="tActs ch${st.opts.some(o => o.length > 12) ? ' col' : ''}">${st.opts.map((o, k) => `<button class="act" data-k="${k}">${o}</button>`).join('')}</div>` : '') + '<div id="tutRes" class="hidden"></div>';
       if (st.choice) $$('#tutBody .act').forEach(b => b.onclick = () => choose(st, +b.dataset.k));
@@ -470,9 +470,9 @@
   function openAcademy() { $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'academy')); current = 'academy'; loadData('academy').then(a => { addGen(a); drawAcademy(); setTimeout(loadAll, 800); }); }   // the list needs only academy.json; solver data follows in the background
   // the shelf (user 12-22: tabs looked too plain): one book per part, [chapter tab ids, name, icon, cover colour, coming soon]. ICM joined Tourney.
   const TABS = [[[0], 'Basics', '📘', '#3F7FD9'], [[1], 'Advanced', '🧠', '#8A5BC7'], [[2, 5], 'Tourney', '🏆', '#E0A93A'], [[4], 'Postflop', '🃏', '#2F8F5B'], [[8], 'Game Theory', '♟', '#1B1A17'],
-    [[6], 'Math', '➗', '#E5304C'], [[7], 'Rules', '📜', '#B5653A'], [[3], 'Drills', '🎨', '#2C8C9E'], [[9], 'Player Types', '🎭', '#7E7A70', 1]];
+    [[6], 'Math', '➗', '#E5304C'], [[7], 'Rules', '📜', '#B5653A'], [[3], 'Drills', '🎨', '#2C8C9E'], [[9], 'Player Types', '🎭', '#7E7A70']];
   // generated chapters (tools/app/build_academy.py -> data/academy.json): steps are plain data, picks are declarative
-  const addGen = list => { if (CHAPTERS.gen) return; CHAPTERS.gen = 1; list.forEach(c => { const st = c.steps; c.steps = () => st.map(x => Object.assign({}, x)); CHAPTERS.push(c); }); };
+  const addGen = list => { if (CHAPTERS.gen) return; CHAPTERS.gen = 1; list.forEach(c => { const st = c.steps; c.steps = () => st.map(x => Object.assign({}, x)); const k = CHAPTERS.findIndex(x => x.id === c.id); k >= 0 ? CHAPTERS[k] = c : CHAPTERS.push(c); }); };   // a generated chapter replaces its 'soon' placeholder (Player Types)
   const loadAll = () => Promise.all([loadData('cash'), loadData('tourney'), loadData('eq'), loadData('icm'), loadData('academy')]).then(([d, e, q, i, a]) => { spots = d; tspots = e; EQ = q; ispots = i; addGen(a); });
   const loadFlop = c => Promise.all((c.flop || []).map(k => loadData('flop/' + k).then(d => { FLD[k] = d; })));
   function startChapter(i) {
